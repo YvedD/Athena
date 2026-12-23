@@ -1,0 +1,12 @@
+<resources>
+    <style name="Base.Theme.Athena" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="android:windowBackground">#0D1110</item>
+        <item name="colorSurface">#131A17</item>
+        <item name="colorSurfaceContainer">#18211D</item>
+        <item name="colorOnSurface">#E6ECE9</item>
+        <item name="colorPrimary">#8FC99E</item>
+        <item name="colorOnPrimary">#0B2413</item>
+    </style>
+
+    <style name="Theme.Athena" parent="Base.Theme.Athena" />
+</resources>
