@@ -30,7 +30,7 @@
                 android:id="@+id/navigation_mode"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="Navigatie"
+                android:text="@string/nav_title"
                 android:textColor="@color/vt5_glass_cyan_bright"
                 android:textSize="12sp"
                 android:textStyle="bold" />
@@ -40,7 +40,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="6dp"
-                android:text="Wachten op GPS-locatie…"
+                android:text="@string/nav_waiting_gps"
                 android:textColor="@color/vt5_glass_title_text"
                 android:textSize="21sp"
                 android:textStyle="bold" />
@@ -77,6 +77,6 @@
             style="@style/Widget.VT5.Button.Outlined"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Navigatie stoppen" />
+            android:text="@string/nav_stop" />
     </LinearLayout>
 </FrameLayout>

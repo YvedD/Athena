@@ -2,6 +2,7 @@ package be.npmiddenkust.athena
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.content.res.ColorStateList
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Path
@@ -124,7 +125,7 @@ class MapFragment : Fragment() {
         if (granted) {
             enableMyLocation()
         } else {
-            binding.tvGpsStatus.text = "Locatietoestemming geweigerd — kaart toont Bredene"
+            binding.tvGpsStatus.setText(R.string.map_location_denied)
         }
     }
 
@@ -151,7 +152,7 @@ class MapFragment : Fragment() {
             if (navigationRoutePlan?.canResume != true) {
                 android.widget.Toast.makeText(
                     requireContext(),
-                    "Bereken eerst een route en rond een protocolstandplaats af.",
+                    getString(R.string.map_navigate_need_route),
                     android.widget.Toast.LENGTH_LONG
                 ).show()
                 return@setOnClickListener
@@ -217,13 +218,17 @@ class MapFragment : Fragment() {
 
         binding.chipDayMode.setOnCheckedChangeListener { _, isChecked ->
             isDayMode = isChecked
-            binding.chipSatellite.visibility = if (isChecked) View.VISIBLE else View.GONE
+            if (isSatelliteMode) {
+                isSatelliteMode = false
+                binding.chipSatellite.isChecked = false
+            }
             applyMapTheme()
             refreshObserverMarkerIcon()
             drawUtmGridAround(lastCenter)
         }
 
         binding.chipSatellite.setOnCheckedChangeListener { _, isChecked ->
+            if (isSatelliteMode == isChecked) return@setOnCheckedChangeListener
             isSatelliteMode = isChecked
             applyMapTheme()
             drawUtmGridAround(lastCenter)
@@ -253,6 +258,9 @@ class MapFragment : Fragment() {
             }
         }
 
+        defaultVoiceChipBg = binding.chipVoice.chipBackgroundColor
+        defaultVoiceChipStroke = binding.chipVoice.chipStrokeColor
+        defaultVoiceChipText = binding.chipVoice.textColors
         binding.chipVoice.setOnClickListener { startVoiceInput() }
         updateFieldworkControlsVisibility()
         binding.btnStartProtocol.setOnClickListener {
@@ -261,7 +269,7 @@ class MapFragment : Fragment() {
                 requestLocationPermissionIfNeeded()
                 android.widget.Toast.makeText(
                     requireContext(),
-                    "Wacht op een GPS-positie voordat je het protocol start",
+                    getString(R.string.map_protocol_wait_gps),
                     android.widget.Toast.LENGTH_LONG
                 ).show()
                 return@setOnClickListener
@@ -270,7 +278,7 @@ class MapFragment : Fragment() {
             if (cell == null) {
                 android.widget.Toast.makeText(
                     requireContext(),
-                    "Het UTM-hok van de GPS-positie kon niet worden bepaald",
+                    getString(R.string.map_protocol_utm_unknown),
                     android.widget.Toast.LENGTH_LONG
                 ).show()
                 return@setOnClickListener
@@ -281,7 +289,7 @@ class MapFragment : Fragment() {
             pendingPlaybackPointPick = true
             android.widget.Toast.makeText(
                 requireContext(),
-                "Tik op de kaart op de plek waar het geluid wordt afgespeeld",
+                getString(R.string.map_pick_playback_toast),
                 android.widget.Toast.LENGTH_LONG
             ).show()
         }
@@ -290,7 +298,7 @@ class MapFragment : Fragment() {
             binding.chipVoice.visibility = if (enabled) View.GONE else View.VISIBLE
             updateFieldworkControlsVisibility()
             displayNavigationButton(navigationRoutePlan)
-            binding.chipOverview.text = if (enabled) "Overzicht" else "Veldwerk"
+            binding.chipOverview.setText(if (enabled) R.string.map_mode_overview else R.string.map_mode_fieldwork)
             locationOverlay?.isEnabled = !enabled
             headingOverlay?.isEnabled = !enabled
             updateMapOrientation()
@@ -321,9 +329,9 @@ class MapFragment : Fragment() {
                 protocolStartedAtMillis = startedAt,
                 stationUtmCode = stationUtmCode,
                 transcript = if (request.getBoolean(RESULT_PLAYBACK_SKIPPED)) {
-                    "Playback overgeslagen: bij aankomst al roepende Steenuilen"
+                    getString(R.string.map_protocol_skipped_note)
                 } else {
-                    "Waarneming na noodstop van het protocol"
+                    getString(R.string.map_protocol_emergency_note)
                 },
                 coordinateSource = "PROTOCOL"
             )
@@ -333,6 +341,12 @@ class MapFragment : Fragment() {
         bringMapEventsOverlayToFront()
     }
 
+    private enum class AsrChipState { IDLE, LISTENING, PARSING }
+
+    private var defaultVoiceChipBg: ColorStateList? = null
+    private var defaultVoiceChipStroke: ColorStateList? = null
+    private var defaultVoiceChipText: ColorStateList? = null
+
     private var currentHeading = 0f
     private var recognizer: android.speech.SpeechRecognizer? = null
 
@@ -340,7 +354,31 @@ class MapFragment : Fragment() {
         ActivityResultContracts.RequestPermission()
     ) { granted ->
         if (granted) startVoiceInput()
-        else android.widget.Toast.makeText(requireContext(), "Microfoontoestemming geweigerd", android.widget.Toast.LENGTH_SHORT).show()
+        else android.widget.Toast.makeText(requireContext(), getString(R.string.map_mic_denied), android.widget.Toast.LENGTH_SHORT).show()
+    }
+
+    private fun updateVoiceChipState(state: AsrChipState) {
+        val chip = _binding?.chipVoice ?: return
+        when (state) {
+            AsrChipState.LISTENING -> {
+                chip.setText(R.string.map_voice_listening)
+                chip.chipBackgroundColor = ColorStateList.valueOf(Color.parseColor("#2E7D32"))
+                chip.chipStrokeColor = ColorStateList.valueOf(Color.parseColor("#4CAF50"))
+                chip.setTextColor(Color.WHITE)
+            }
+            AsrChipState.PARSING -> {
+                chip.setText(R.string.map_voice_parsing)
+                chip.chipBackgroundColor = ColorStateList.valueOf(Color.parseColor("#EF6C00"))
+                chip.chipStrokeColor = ColorStateList.valueOf(Color.parseColor("#FFA726"))
+                chip.setTextColor(Color.WHITE)
+            }
+            AsrChipState.IDLE -> {
+                chip.setText(R.string.map_voice_input)
+                chip.chipBackgroundColor = defaultVoiceChipBg
+                chip.chipStrokeColor = defaultVoiceChipStroke
+                defaultVoiceChipText?.let { chip.setTextColor(it) }
+            }
+        }
     }
 
     private fun startVoiceInput() {
@@ -351,29 +389,34 @@ class MapFragment : Fragment() {
             return
         }
         if (!android.speech.SpeechRecognizer.isRecognitionAvailable(requireContext())) {
-            android.widget.Toast.makeText(requireContext(), "Spraakherkenning niet beschikbaar op dit toestel", android.widget.Toast.LENGTH_LONG).show()
+            android.widget.Toast.makeText(requireContext(), getString(R.string.map_voice_unavailable), android.widget.Toast.LENGTH_LONG).show()
             return
         }
         recognizer?.destroy()
         val sr = android.speech.SpeechRecognizer.createSpeechRecognizer(requireContext())
         recognizer = sr
         sr.setRecognitionListener(object : android.speech.RecognitionListener {
-            override fun onReadyForSpeech(params: Bundle?) { _binding?.chipVoice?.text = "Luisteren…" }
+            override fun onReadyForSpeech(params: Bundle?) {
+                updateVoiceChipState(AsrChipState.LISTENING)
+            }
             override fun onBeginningOfSpeech() {}
             override fun onRmsChanged(rmsdB: Float) {}
             override fun onBufferReceived(buffer: ByteArray?) {}
-            override fun onEndOfSpeech() {}
+            override fun onEndOfSpeech() {
+                updateVoiceChipState(AsrChipState.PARSING)
+            }
             override fun onEvent(eventType: Int, params: Bundle?) {}
             override fun onPartialResults(partialResults: Bundle?) {}
             override fun onError(error: Int) {
-                _binding?.chipVoice?.text = "Spraakinvoer"
-                android.widget.Toast.makeText(requireContext(), "Niets verstaan, probeer opnieuw", android.widget.Toast.LENGTH_SHORT).show()
+                updateVoiceChipState(AsrChipState.IDLE)
+                android.widget.Toast.makeText(requireContext(), getString(R.string.map_voice_nothing_heard), android.widget.Toast.LENGTH_SHORT).show()
             }
 
             override fun onResults(results: Bundle?) {
-                _binding?.chipVoice?.text = "Spraakinvoer"
+                updateVoiceChipState(AsrChipState.PARSING)
                 val list = results?.getStringArrayList(android.speech.SpeechRecognizer.RESULTS_RECOGNITION)
                 handleVoiceCommand(list.orEmpty())
+                updateVoiceChipState(AsrChipState.IDLE)
             }
         })
         val intent = android.content.Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
@@ -397,7 +440,7 @@ class MapFragment : Fragment() {
         }
         android.widget.Toast.makeText(
             requireContext(),
-            "Niet begrepen: \"${candidates.firstOrNull().orEmpty()}\". Zeg bv. \"Steenuil op 200 meter\"",
+            getString(R.string.map_voice_not_understood, candidates.firstOrNull().orEmpty()),
             android.widget.Toast.LENGTH_LONG
         ).show()
     }
@@ -409,7 +452,7 @@ class MapFragment : Fragment() {
         if (observer == null) {
             android.widget.Toast.makeText(
                 requireContext(),
-                "Nog geen GPS-positie",
+                getString(R.string.map_no_gps_yet),
                 android.widget.Toast.LENGTH_SHORT
             ).show()
             return
@@ -419,7 +462,7 @@ class MapFragment : Fragment() {
         if (stationCell == null) {
             android.widget.Toast.makeText(
                 requireContext(),
-                "Het UTM-hok van de standplaats kon niet worden bepaald",
+                getString(R.string.map_station_utm_unknown),
                 android.widget.Toast.LENGTH_LONG
             ).show()
             return
@@ -447,7 +490,7 @@ class MapFragment : Fragment() {
         if (cell == null) {
             android.widget.Toast.makeText(
                 requireContext(),
-                "Het UTM-hok van het afspeelpunt kon niet worden bepaald",
+                getString(R.string.map_playback_utm_unknown),
                 android.widget.Toast.LENGTH_LONG
             ).show()
             return
@@ -487,7 +530,7 @@ class MapFragment : Fragment() {
                 } else {
                     android.widget.Toast.makeText(
                         requireContext(),
-                        "Dit afspeelpunt ligt buiten de toegewezen UTM-hokken; de bestaande standplaats blijft ongewijzigd.",
+                        getString(R.string.map_playback_outside_utm),
                         android.widget.Toast.LENGTH_LONG
                     ).show()
                 }
@@ -495,7 +538,7 @@ class MapFragment : Fragment() {
                 android.util.Log.e("MapFragment", "Handmatige standplaats opslaan mislukt", error)
                 android.widget.Toast.makeText(
                     requireContext(),
-                    "De standplaats kon niet worden bijgewerkt: ${error.message ?: "onbekende fout"}",
+                    getString(R.string.map_station_update_failed, error.message ?: getString(R.string.map_unknown_error)),
                     android.widget.Toast.LENGTH_LONG
                 ).show()
             }
@@ -520,7 +563,7 @@ class MapFragment : Fragment() {
         if (stationCell == null || targetCell == null) {
             android.widget.Toast.makeText(
                 requireContext(),
-                "De waarnemingslocatie of het UTM-hok kon niet worden bepaald",
+                getString(R.string.map_location_or_utm_unknown),
                 android.widget.Toast.LENGTH_LONG
             ).show()
             return
@@ -542,13 +585,13 @@ class MapFragment : Fragment() {
                 val round = SurveyRoundStore.ensureRound(context, surveyYear, plan.roundNumber)
                 val dao = SurveyDatabaseProvider.database(context).surveyDao()
                 val codes = (
-                    plan.existingVisitId?.let(dao::getObservationCodesForVisit).orEmpty() +
-                        FieldSurveyVisitStore.observationCodesForDate(
-                            context,
-                            stationUtmCode.ifBlank { stationCell.hok },
-                            surveyDate
-                        )
-                    ).distinct()
+                        plan.existingVisitId?.let(dao::getObservationCodesForVisit).orEmpty() +
+                                FieldSurveyVisitStore.observationCodesForDate(
+                                    context,
+                                    stationUtmCode.ifBlank { stationCell.hok },
+                                    surveyDate
+                                )
+                        ).distinct()
                 val time = java.text.SimpleDateFormat("HH:mm", Locale.getDefault())
                     .format(java.util.Date(observedAtMillis))
                 val observation = ObservationEntity().apply {
@@ -607,7 +650,7 @@ class MapFragment : Fragment() {
                     if (_binding != null) {
                         android.widget.Toast.makeText(
                             requireContext(),
-                            error.message ?: "Waarnemingsformulier kon niet worden geopend",
+                            error.message ?: getString(R.string.map_form_open_failed),
                             android.widget.Toast.LENGTH_LONG
                         ).show()
                     }
@@ -624,7 +667,7 @@ class MapFragment : Fragment() {
             onSave = { observation, complete ->
                 if (observation.coordinateSource == "PROTOCOL") {
                     complete(Result.failure(
-                        IllegalArgumentException("Kies eerst de waarnemingslocatie op de kaart")
+                        IllegalArgumentException(getString(R.string.map_pick_location_first))
                     ))
                     return@show
                 }
@@ -647,7 +690,7 @@ class MapFragment : Fragment() {
                                 addObservationMarker(observation)
                                 android.widget.Toast.makeText(
                                     requireContext(),
-                                    "Waarneming ${observation.observationCode} opgeslagen in ronde ${observation.roundNumber}",
+                                    getString(R.string.map_observation_saved_in_round, observation.observationCode, observation.roundNumber),
                                     android.widget.Toast.LENGTH_LONG
                                 ).show()
                                 complete(Result.success(Unit))
@@ -666,12 +709,12 @@ class MapFragment : Fragment() {
                     }
                 }
             },
-            title = "Waarneming registreren",
+            title = getString(R.string.map_register_observation_title),
             onPickLocation = {
                 pendingLocationPick = pending
                 android.widget.Toast.makeText(
                     requireContext(),
-                    "Tik op de kaart op de plek waar de Steenuil roept",
+                    getString(R.string.map_pick_owl_location_toast),
                     android.widget.Toast.LENGTH_LONG
                 ).show()
             },
@@ -698,7 +741,7 @@ class MapFragment : Fragment() {
                 if (_binding != null) {
                     android.widget.Toast.makeText(
                         requireContext(),
-                        "Navigatie naar de volgende standplaats kon niet worden voorbereid.",
+                        getString(R.string.map_nav_next_prepare_failed),
                         android.widget.Toast.LENGTH_LONG
                     ).show()
                 }
@@ -708,11 +751,7 @@ class MapFragment : Fragment() {
 
     private fun displayNavigationButton(plan: NavigationRoutePlan?) {
         navigationRoutePlan = plan
-        binding.btnNavigateNext.text = if (isOverviewMode) {
-            "Navigeer naar volgende standplaats"
-        } else {
-            "Navigeer naar volgende standplaats"
-        }
+        binding.btnNavigateNext.setText(R.string.map_navigate_next_station)
         binding.btnNavigateNext.visibility = if (
             plan?.canResume == true &&
             plan.nextTargetIndex < plan.targets.size
@@ -839,7 +878,7 @@ class MapFragment : Fragment() {
                     if (_binding != null) {
                         android.widget.Toast.makeText(
                             requireContext(),
-                            "Waarnemingen konden niet uit de database worden geladen",
+                            getString(R.string.map_observations_load_failed),
                             android.widget.Toast.LENGTH_LONG
                         ).show()
                     }
@@ -900,14 +939,14 @@ class MapFragment : Fragment() {
         legacy: ObservationEntity
     ): Boolean =
         existing.roundId == legacy.roundId &&
-            existing.coordinateSource == legacy.coordinateSource &&
-            existing.observationCode == legacy.observationCode &&
-            existing.observationTime == legacy.observationTime &&
-            existing.species == legacy.species &&
-            existing.hasCoordinates == legacy.hasCoordinates &&
-            (!legacy.hasCoordinates ||
-                (kotlin.math.abs(existing.latitude - legacy.latitude) < 0.000001 &&
-                    kotlin.math.abs(existing.longitude - legacy.longitude) < 0.000001))
+                existing.coordinateSource == legacy.coordinateSource &&
+                existing.observationCode == legacy.observationCode &&
+                existing.observationTime == legacy.observationTime &&
+                existing.species == legacy.species &&
+                existing.hasCoordinates == legacy.hasCoordinates &&
+                (!legacy.hasCoordinates ||
+                        (kotlin.math.abs(existing.latitude - legacy.latitude) < 0.000001 &&
+                                kotlin.math.abs(existing.longitude - legacy.longitude) < 0.000001))
 
     private fun legacyObservation(
         record: org.json.JSONObject,
@@ -969,7 +1008,7 @@ class MapFragment : Fragment() {
         val located = observations.filter(::hasValidCoordinates)
         val missingLocationCount = observations.size - located.size
         if (located.isEmpty()) {
-            binding.tvGpsStatus.text = "Geen waarnemingen met kaartlocatie"
+            binding.tvGpsStatus.setText(R.string.map_no_located_observations)
             return
         }
         val minLatitude = located.minOf { it.latitude }
@@ -994,13 +1033,11 @@ class MapFragment : Fragment() {
                     maxOf(longitudeSpan * 1.5, 0.01)
                 )
             }
-            val missingText = if (missingLocationCount > 0) {
-                " · $missingLocationCount zonder locatie"
+            binding.tvGpsStatus.text = if (missingLocationCount > 0) {
+                getString(R.string.map_overview_count_with_missing_format, located.size, missingLocationCount)
             } else {
-                ""
+                getString(R.string.map_overview_count_format, located.size)
             }
-            binding.tvGpsStatus.text =
-                "${located.size} kaartwaarnemingen$missingText"
         }
     }
 
@@ -1047,10 +1084,10 @@ class MapFragment : Fragment() {
 
     private fun hasValidCoordinates(record: ObservationEntity): Boolean =
         record.hasCoordinates &&
-            record.latitude.isFinite() &&
-            record.longitude.isFinite() &&
-            record.latitude in -90.0..90.0 &&
-            record.longitude in -180.0..180.0
+                record.latitude.isFinite() &&
+                record.longitude.isFinite() &&
+                record.latitude in -90.0..90.0 &&
+                record.longitude in -180.0..180.0
 
     private fun observationAtTap(point: GeoPoint): ObservationEntity? {
         val map = _binding?.mapView ?: return null
@@ -1083,8 +1120,8 @@ class MapFragment : Fragment() {
 
     private fun showObservationActions(observation: ObservationEntity) {
         AlertDialog.Builder(requireContext())
-            .setTitle("${observation.species} · ${observation.observationCode}")
-            .setItems(arrayOf("Bewerken", "Verwijderen")) { _, which ->
+            .setTitle(getString(R.string.map_observation_title_format, observation.species, observation.observationCode))
+            .setItems(arrayOf(getString(R.string.action_edit), getString(R.string.action_delete))) { _, which ->
                 when (which) {
                     0 -> ObservationEditorDialog.show(
                         requireContext(),
@@ -1111,7 +1148,7 @@ class MapFragment : Fragment() {
                                             complete(Result.failure(e))
                                             android.widget.Toast.makeText(
                                                 requireContext(),
-                                                "Waarneming kon niet worden bijgewerkt",
+                                                getString(R.string.observation_update_failed),
                                                 android.widget.Toast.LENGTH_LONG
                                             ).show()
                                             loadRoomObservations()
@@ -1124,19 +1161,19 @@ class MapFragment : Fragment() {
                     1 -> confirmDeleteObservation(observation)
                 }
             }
-            .setNegativeButton("Sluiten", null)
+            .setNegativeButton(R.string.action_close, null)
             .show()
     }
 
     private fun confirmDeleteObservation(observation: ObservationEntity) {
         AlertDialog.Builder(requireContext())
-            .setTitle("Waarneming verwijderen?")
-            .setMessage("Deze actie verwijdert de waarneming definitief.")
-            .setNegativeButton("Annuleren", null)
-            .setPositiveButton("Verwijderen") { _, _ ->
+            .setTitle(R.string.observation_delete_title)
+            .setMessage(R.string.observation_delete_message)
+            .setNegativeButton(R.string.action_cancel, null)
+            .setPositiveButton(R.string.action_delete) { _, _ ->
                 val progress = ProgressDialogHelper.show(
                     requireContext(),
-                    "Waarneming verwijderen…"
+                    getString(R.string.observation_deleting_progress)
                 )
                 val context = requireContext().applicationContext
                 SurveyDatabaseProvider.executeIo {
@@ -1160,7 +1197,7 @@ class MapFragment : Fragment() {
                             if (_binding != null) {
                                 android.widget.Toast.makeText(
                                     requireContext(),
-                                    "Waarneming kon niet worden verwijderd",
+                                    getString(R.string.observation_delete_failed),
                                     android.widget.Toast.LENGTH_LONG
                                 ).show()
                             }
@@ -1195,7 +1232,13 @@ class MapFragment : Fragment() {
         val utmCode = mgrs?.let(::formatBelgianUtm).orEmpty()
         val quadrant = utm?.let(::getQuadrant500m).orEmpty()
         content.findViewById<android.widget.TextView>(R.id.tv_manual_observation_location).text =
-            "UTM: $utmCode · kwadrant $quadrant\nLat ${point.latitude} · Lon ${point.longitude}"
+            getString(
+                R.string.map_manual_obs_location_format,
+                utmCode,
+                quadrant,
+                point.latitude.toString(),
+                point.longitude.toString()
+            )
 
         content.findViewById<android.widget.EditText>(R.id.et_manual_time).setText(currentTime())
 
@@ -1209,7 +1252,7 @@ class MapFragment : Fragment() {
                 if (!Regex("(?:[01]\\d|2[0-3]):[0-5]\\d").matches(time)) {
                     content.findViewById<com.google.android.material.textfield.TextInputLayout>(
                         R.id.til_manual_time
-                    )?.error = "Gebruik uu:mm"
+                    )?.error = getString(R.string.time_format_error)
                     return@setOnClickListener
                 }
                 val observationCode = content.findViewById<android.widget.EditText>(R.id.et_manual_code)
@@ -1268,7 +1311,7 @@ class MapFragment : Fragment() {
                 saveButton.isEnabled = false
                 saveProgress = ProgressDialogHelper.show(
                     requireContext(),
-                    "Waarneming opslaan…"
+                    getString(R.string.observation_saving_progress)
                 )
                 saveMapObservation(
                     observation = observation,
@@ -1280,7 +1323,7 @@ class MapFragment : Fragment() {
                         saveProgress = null
                         android.widget.Toast.makeText(
                             requireContext(),
-                            "Waarneming opgeslagen in ronde $roundNumber",
+                            getString(R.string.map_manual_obs_saved_round, roundNumber),
                             android.widget.Toast.LENGTH_SHORT
                         ).show()
                         dialog.dismiss()
@@ -1291,7 +1334,7 @@ class MapFragment : Fragment() {
                         saveButton.isEnabled = true
                         android.widget.Toast.makeText(
                             requireContext(),
-                            "Waarneming kon niet worden opgeslagen",
+                            getString(R.string.map_manual_obs_save_failed),
                             android.widget.Toast.LENGTH_LONG
                         ).show()
                     }
@@ -1320,25 +1363,19 @@ class MapFragment : Fragment() {
             fallback
         }
 
-
-
     private fun useLightMapColors(): Boolean = isDayMode && !isSatelliteMode
 
     private fun showCompassCalibrationHelp() {
         val context = requireContext()
         val density = resources.displayMetrics.density
         val instructions = android.widget.TextView(context).apply {
-            text =
-                "Sta liefst buiten, uit de buurt van auto's, metalen voorwerpen, magneten en luidsprekers.\n\n" +
-                    "Houd je telefoon plat met het scherm naar boven en beweeg hem rustig drie keer in een grote 8-vorm. " +
-                    "Kantel en draai hem daarna ook rustig in verschillende richtingen.\n\n" +
-                    "Blijft de pijl onrustig? Herhaal dit op een andere plek. Sommige telefoons tonen ook zelf een kalibratie-instructie."
+            setText(R.string.map_compass_help_body)
             setTextColor(ContextCompat.getColor(context, R.color.vt5_glass_title_text))
             textSize = 16f
         }
         val image = android.widget.ImageView(context).apply {
             setImageResource(R.drawable.smartphone_gps_calibratie)
-            contentDescription = "Illustratie van de 8-vormige beweging om het kompas te kalibreren"
+            contentDescription = getString(R.string.map_compass_help_image_desc)
             scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
             adjustViewBounds = true
             maxHeight = (220 * density).toInt()
@@ -1356,23 +1393,16 @@ class MapFragment : Fragment() {
             addView(image)
         }
         AlertDialog.Builder(requireContext())
-            .setTitle("Kompas kalibreren")
+            .setTitle(R.string.map_compass_help_title)
             .setView(android.widget.ScrollView(context).apply { addView(content) })
-            .setPositiveButton("Begrepen", null)
+            .setPositiveButton(R.string.action_understood, null)
             .show()
     }
 
     private fun showVoiceInputHelp() {
         val context = requireContext()
         val instructions = android.widget.TextView(context).apply {
-            text =
-                "Tik op ‘Spraakinvoer’ en wacht tot ‘Luisteren…’ verschijnt.\n\n" +
-                    "Richt de bovenkant van je toestel naar het roepende mannetje en houd je telefoon stil.\n\n" +
-                    "Spreek de soort, het woord OP en daarna de afstand in meters in. Bijvoorbeeld:\n\n" +
-                    "Steenuil OP 80 meter\n\n" +
-                    "Het woord OP is belangrijk: Athena gebruikt het om de afstand te herkennen. " +
-                    "De richting wordt bepaald door de oriëntatie van je toestel en samen met de afstand " +
-                    "op de kaart aangeduid."
+            setText(R.string.map_voice_help_body)
             setTextColor(ContextCompat.getColor(context, R.color.vt5_glass_title_text))
             textSize = 16f
         }
@@ -1386,22 +1416,22 @@ class MapFragment : Fragment() {
             )
         }
         AlertDialog.Builder(context)
-            .setTitle("Spraakinvoer gebruiken")
+            .setTitle(R.string.map_voice_help_title)
             .setView(content)
-            .setPositiveButton("Begrepen", null)
+            .setPositiveButton(R.string.action_understood, null)
             .show()
     }
 
     private fun applyMapTheme() {
         val map = binding.mapView
         when {
-            !isDayMode -> {
-                map.setTileSource(TileSourceFactory.MAPNIK)
-                map.overlayManager.tilesOverlay.setColorFilter(TilesOverlay.INVERT_COLORS)
-            }
             isSatelliteMode -> {
                 map.setTileSource(satelliteTileSource)
                 map.overlayManager.tilesOverlay.setColorFilter(null)
+            }
+            !isDayMode -> {
+                map.setTileSource(TileSourceFactory.MAPNIK)
+                map.overlayManager.tilesOverlay.setColorFilter(TilesOverlay.INVERT_COLORS)
             }
             else -> {
                 map.setTileSource(topoTileSource)
@@ -1620,7 +1650,7 @@ class MapFragment : Fragment() {
         binding.mapView.overlays.add(arrowOverlay)
         bringMapEventsOverlayToFront()
         binding.mapView.invalidate()
-        binding.tvGpsStatus.text = "GPS actief — tik rechtsonder om te centreren"
+        binding.tvGpsStatus.setText(R.string.map_gps_active_center)
     }
 
     private fun formatBelgianUtm(mgrs: MGRS): String = UtmUtil.hokFor(mgrs)
@@ -1646,7 +1676,28 @@ class MapFragment : Fragment() {
             return
         }
         val code = formatBelgianUtm(utm.toMGRS())
-        binding.tvUtmCode.text = "UTM: $code · kwadrant ${getQuadrant500m(utm)}"
+        binding.tvUtmCode.text = getString(R.string.map_utm_quadrant_format, code, getQuadrant500m(utm))
+    }
+
+    private fun resolveSubGridLineEffect(style: String): DashPathEffect? {
+        return when (style.trim().lowercase(Locale.ROOT)) {
+            "solid" -> null
+            "dashed" -> DashPathEffect(floatArrayOf(12f, 10f), 0f)
+            "long_dashed" -> DashPathEffect(floatArrayOf(24f, 12f), 0f)
+            "dotted" -> DashPathEffect(floatArrayOf(4f, 8f), 0f)
+            "dash_dot" -> DashPathEffect(floatArrayOf(16f, 8f, 4f, 8f), 0f)
+            "dash_dot_dot" -> DashPathEffect(floatArrayOf(16f, 6f, 4f, 6f, 4f, 6f), 0f)
+            else -> {
+                val intervals = style.split(",")
+                    .mapNotNull { it.trim().toFloatOrNull() }
+                    .filter { it > 0f }
+                if (intervals.size >= 2 && intervals.size % 2 == 0) {
+                    DashPathEffect(intervals.toFloatArray(), 0f)
+                } else {
+                    DashPathEffect(floatArrayOf(12f, 10f), 0f)
+                }
+            }
+        }
     }
 
     private fun drawUtmGridAround(center: GeoPoint) {
@@ -1662,10 +1713,9 @@ class MapFragment : Fragment() {
         val utmCode = formatBelgianUtm(centerMgrs)
         val quadrant = getQuadrant500m(centerUtm)
 
-        binding.tvUtmCode.text = "UTM: $utmCode · kwadrant $quadrant"
-        binding.tvGpsStatus.text = String.format(
-            Locale.getDefault(),
-            "Zone %d%c · Lat %.5f · Lon %.5f",
+        binding.tvUtmCode.text = getString(R.string.map_utm_quadrant_format, utmCode, quadrant)
+        binding.tvGpsStatus.text = getString(
+            R.string.map_zone_lat_lon_format,
             centerMgrs.zone,
             centerMgrs.band,
             center.latitude,
@@ -1674,9 +1724,11 @@ class MapFragment : Fragment() {
         if (isOverviewMode) {
             val locatedCount = loadedObservations.count(::hasValidCoordinates)
             val missingCount = loadedObservations.size - locatedCount
-            binding.tvGpsStatus.text =
-                "$locatedCount kaartwaarnemingen" +
-                    if (missingCount > 0) " · $missingCount zonder locatie" else ""
+            binding.tvGpsStatus.text = if (missingCount > 0) {
+                getString(R.string.map_overview_count_with_missing_format, locatedCount, missingCount)
+            } else {
+                getString(R.string.map_overview_count_format, locatedCount)
+            }
         }
 
         utmGridOverlay.items.clear()
@@ -1719,14 +1771,14 @@ class MapFragment : Fragment() {
             }
         }.toMutableList().apply { add(centerUtm) }
         val zoneGroups = zoneSamples.groupBy { it.zone to it.hemisphere }
-        val dashEffect = DashPathEffect(floatArrayOf(12f, 10f), 0f)
+        val dashEffect = resolveSubGridLineEffect(getString(R.string.map_subgrid_500m_line_style))
 
         val lightBg = useLightMapColors()
         val centerStroke = if (lightBg) Color.parseColor("#1B5E20") else Color.parseColor("#8FC99E")
         val otherStroke = if (lightBg) Color.parseColor("#801B5E20") else Color.parseColor("#668FC99E")
         val centerFill = if (lightBg) Color.parseColor("#201B5E20") else Color.parseColor("#268FC99E")
-        val subCenterStroke = Color.parseColor("#FF008CFF")
-        val subOtherStroke = Color.parseColor("#CC008CFF")
+        val subCenterStroke = ContextCompat.getColor(requireContext(), R.color.map_subgrid_500m_center_stroke)
+        val subOtherStroke = ContextCompat.getColor(requireContext(), R.color.map_subgrid_500m_other_stroke)
 
         zoneGroups.forEach { (zoneKey, samples) ->
             val (zone, hemisphere) = zoneKey
@@ -1759,8 +1811,8 @@ class MapFragment : Fragment() {
                             cellCode
                         }
                         val isCenterCell = centerUtm.zone == zone &&
-                            floor(centerUtm.easting / 1000.0) * 1000.0 == e &&
-                            floor(centerUtm.northing / 1000.0) * 1000.0 == n
+                                floor(centerUtm.easting / 1000.0) * 1000.0 == e &&
+                                floor(centerUtm.northing / 1000.0) * 1000.0 == n
                         val southWest = GeoPoint(sw.latitude, sw.longitude)
                         val southEast = GeoPoint(se.latitude, se.longitude)
                         val northEast = GeoPoint(ne.latitude, ne.longitude)
@@ -1927,7 +1979,7 @@ class MapFragment : Fragment() {
                 if (_binding != null) {
                     android.widget.Toast.makeText(
                         requireContext(),
-                        "Toegewezen UTM-hokken konden niet worden geladen",
+                        getString(R.string.map_assigned_utm_load_failed),
                         android.widget.Toast.LENGTH_LONG
                     ).show()
                 }
@@ -2193,28 +2245,31 @@ class MapFragment : Fragment() {
             if (shadow || !isEnabled) return
 
             val projection = mapView.projection
+            val baseUtmTextSize = mapView.context.resources.getDimension(R.dimen.map_utm_code_text_size)
             for (label in gridCellLabels) {
                 projection.toPixels(label.position, screenPoint)
                 projection.toPixels(label.southWest, westPoint)
                 projection.toPixels(label.southEast, eastPoint)
                 val cellWidth = kotlin.math.abs(eastPoint.x - westPoint.x).toFloat()
-                gridTextPaint.textSize = 20f
-                gridHaloPaint.textSize = 20f
+                gridTextPaint.textSize = baseUtmTextSize
+                gridHaloPaint.textSize = baseUtmTextSize
                 val scale = minOf(1f, cellWidth * 0.78f / gridTextPaint.measureText(label.text))
-                if (scale < 0.4f) continue
+                if (baseUtmTextSize * scale < 12f) continue
                 gridTextPaint.textSize *= scale
                 gridHaloPaint.textSize = gridTextPaint.textSize
                 gridHaloPaint.strokeWidth = maxOf(1.5f, gridTextPaint.textSize * 0.16f)
                 if (lightBackground) {
-                    gridTextPaint.color = if (label.isCenterCell) {
-                        Color.parseColor("#1B5E20")
-                    } else {
-                        Color.parseColor("#991B5E20")
-                    }
-                    gridHaloPaint.color = Color.parseColor("#E6FFFFFF")
+                    gridTextPaint.color = ContextCompat.getColor(
+                        mapView.context,
+                        if (label.isCenterCell) R.color.map_utm_code_light_center else R.color.map_utm_code_light_other
+                    )
+                    gridHaloPaint.color = ContextCompat.getColor(mapView.context, R.color.map_utm_code_light_halo)
                 } else {
-                    gridTextPaint.color = Color.parseColor("#D7F2DC")
-                    gridHaloPaint.color = Color.parseColor("#E60D1110")
+                    gridTextPaint.color = ContextCompat.getColor(
+                        mapView.context,
+                        if (label.isCenterCell) R.color.map_utm_code_dark_center else R.color.map_utm_code_dark_other
+                    )
+                    gridHaloPaint.color = ContextCompat.getColor(mapView.context, R.color.map_utm_code_dark_halo)
                 }
                 val yOffset = (gridTextPaint.descent() + gridTextPaint.ascent()) / 2f
                 canvas.drawText(
@@ -2235,11 +2290,17 @@ class MapFragment : Fragment() {
                 projection.toPixels(label.position, screenPoint)
 
                 if (lightBackground) {
-                    textPaint.color = if (label.isCenterCell) Color.parseColor("#1B5E20") else Color.parseColor("#991B5E20")
-                    haloPaint.color = Color.parseColor("#CCFFFFFF")
+                    textPaint.color = ContextCompat.getColor(
+                        mapView.context,
+                        if (label.isCenterCell) R.color.map_quadrant_label_light_center else R.color.map_quadrant_label_light_other
+                    )
+                    haloPaint.color = ContextCompat.getColor(mapView.context, R.color.map_quadrant_label_light_halo)
                 } else {
-                    textPaint.color = if (label.isCenterCell) Color.parseColor("#8FC99E") else Color.parseColor("#998FC99E")
-                    haloPaint.color = Color.parseColor("#CC0D1110")
+                    textPaint.color = ContextCompat.getColor(
+                        mapView.context,
+                        if (label.isCenterCell) R.color.map_quadrant_label_dark_center else R.color.map_quadrant_label_dark_other
+                    )
+                    haloPaint.color = ContextCompat.getColor(mapView.context, R.color.map_quadrant_label_dark_halo)
                 }
 
                 val yOffset = (textPaint.descent() + textPaint.ascent()) / 2f
@@ -2247,7 +2308,6 @@ class MapFragment : Fragment() {
                 canvas.drawText(label.text, screenPoint.x.toFloat(), screenPoint.y - yOffset, textPaint)
             }
         }
-
     }
 
     companion object {

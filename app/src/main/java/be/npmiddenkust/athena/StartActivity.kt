@@ -1,10 +1,14 @@
 package be.npmiddenkust.athena
 
+import android.app.Dialog
 import android.content.Intent
+import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.util.Patterns
+import android.view.Window
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -20,6 +24,7 @@ import androidx.lifecycle.lifecycleScope
 import be.npmiddenkust.athena.data.SurveyDatabaseProvider
 import com.google.android.material.floatingactionbutton.FloatingActionButton
 import com.google.android.material.button.MaterialButton
+import com.google.android.material.checkbox.MaterialCheckBox
 import com.google.android.material.chip.Chip
 import com.google.android.material.chip.ChipGroup
 import com.google.android.material.textfield.TextInputEditText
@@ -34,6 +39,7 @@ import java.util.concurrent.TimeUnit
 class StartActivity : AppCompatActivity() {
     private class StartViews(val root: FrameLayout) {
         val startBlur: ImageView = root.findViewById(R.id.start_blur)
+        val welcomeInfo: FloatingActionButton = root.findViewById(R.id.welcome_info)
         val navigation: FloatingActionButton = root.findViewById(R.id.start_navigation)
         val settings: FloatingActionButton = root.findViewById(R.id.profile_settings)
         val profileSummary: TextView = root.findViewById(R.id.profile_summary)
@@ -52,6 +58,7 @@ class StartActivity : AppCompatActivity() {
     private var isClosing = false
     private var updateCheckProgress: AlertDialog? = null
     private var safeExitProgress: AlertDialog? = null
+    private var welcomeDialog: Dialog? = null
 
     private val installSourceSettings =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
@@ -59,7 +66,7 @@ class StartActivity : AppCompatActivity() {
             if (apk != null && AppUpdateManager.canInstallPackages(this)) {
                 openInstaller(apk)
             } else if (apk != null) {
-                Toast.makeText(this, "Installatietoestemming is niet verleend", Toast.LENGTH_LONG).show()
+                Toast.makeText(this, getString(R.string.install_permission_denied), Toast.LENGTH_LONG).show()
             }
         }
 
@@ -77,6 +84,7 @@ class StartActivity : AppCompatActivity() {
             insets
         }
 
+        views.welcomeInfo.setOnClickListener { showWelcomeDialog() }
         views.saveAndContinue.setOnClickListener { saveProfileAndContinue() }
         views.navigation.setOnClickListener {
             startActivity(Intent(this, AssignedRouteActivity::class.java))
@@ -89,6 +97,18 @@ class StartActivity : AppCompatActivity() {
             else checkForAppUpdate(showUpToDate = true)
         }
         loadSavedProfile()
+        if (savedInstanceState == null &&
+            intent.getBooleanExtra(EXTRA_SHOW_WELCOME_ON_LAUNCH, false)
+        ) {
+            intent.removeExtra(EXTRA_SHOW_WELCOME_ON_LAUNCH)
+            if (!isWelcomeDialogHidden()) {
+                views.root.post {
+                    if (!isFinishing && !isDestroyed && !isClosing) {
+                        showWelcomeDialog()
+                    }
+                }
+            }
+        }
     }
 
     override fun onResume() {
@@ -98,7 +118,7 @@ class StartActivity : AppCompatActivity() {
 
     private fun checkForAppUpdate(showUpToDate: Boolean) {
         if (showUpToDate && updateCheckProgress?.isShowing != true) {
-            updateCheckProgress = ProgressDialogHelper.show(this, "Op updates controleren…")
+            updateCheckProgress = ProgressDialogHelper.show(this, getString(R.string.update_checking_progress))
         }
         updateExecutor.execute {
             try {
@@ -115,7 +135,7 @@ class StartActivity : AppCompatActivity() {
                     if (update == null && showUpToDate) {
                         Toast.makeText(
                             this,
-                            "Geen nieuwere Athena-versie gevonden",
+                            getString(R.string.update_none_found),
                             Toast.LENGTH_SHORT
                         ).show()
                     }
@@ -129,7 +149,7 @@ class StartActivity : AppCompatActivity() {
                     if (isFinishing || isDestroyed || isClosing) return@runOnUiThread
                     Toast.makeText(
                         this,
-                        error.message ?: "Updatecontrole mislukt",
+                        error.message ?: getString(R.string.update_check_failed),
                         Toast.LENGTH_LONG
                     ).show()
                 }
@@ -139,17 +159,17 @@ class StartActivity : AppCompatActivity() {
 
     private fun showUpdateAvailable(update: AvailableAppUpdate) {
         AlertDialog.Builder(this)
-            .setTitle("Nieuwe Athena-versie")
-            .setMessage("${update.versionName} (build ${update.buildNumber}) is beschikbaar.")
-            .setNegativeButton("Later", null)
-            .setPositiveButton("Download en installeer") { _, _ ->
+            .setTitle(R.string.update_available_title)
+            .setMessage(getString(R.string.update_available_message, update.versionName, update.buildNumber))
+            .setNegativeButton(R.string.action_later, null)
+            .setPositiveButton(R.string.update_download_install) { _, _ ->
                 downloadAndInstall(update)
             }
             .show()
     }
 
     private fun downloadAndInstall(update: AvailableAppUpdate) {
-        val progress = ProgressDialogHelper.show(this, "Update downloaden…")
+        val progress = ProgressDialogHelper.show(this, getString(R.string.update_downloading_progress))
         updateExecutor.execute {
             try {
                 val apk = AppUpdateManager.downloadApk(this, update)
@@ -171,7 +191,7 @@ class StartActivity : AppCompatActivity() {
                     progress.dismiss()
                     Toast.makeText(
                         this,
-                        error.message ?: "Download of installatie mislukt",
+                        error.message ?: getString(R.string.update_download_failed),
                         Toast.LENGTH_LONG
                     ).show()
                 }
@@ -205,7 +225,7 @@ class StartActivity : AppCompatActivity() {
             } catch (error: IOException) {
                 Toast.makeText(
                     this@StartActivity,
-                    "Opgeslagen gegevens konden niet worden geladen",
+                    getString(R.string.profile_load_failed),
                     Toast.LENGTH_LONG
                 ).show()
             }
@@ -213,7 +233,7 @@ class StartActivity : AppCompatActivity() {
     }
 
     private fun saveProfileAndContinue() {
-        val progress = ProgressDialogHelper.show(this, "Basisgegevens laden…")
+        val progress = ProgressDialogHelper.show(this, getString(R.string.profile_loading_progress))
         lifecycleScope.launch {
             try {
                 currentProfile = UserProfileStore.read(this@StartActivity)
@@ -225,9 +245,9 @@ class StartActivity : AppCompatActivity() {
                     Toast.makeText(
                         this@StartActivity,
                         if (!isProfileComplete(currentProfile)) {
-                            "Vul eerst je persoonsgegevens in via Instellingen."
+                            getString(R.string.profile_fill_personal_first)
                         } else {
-                            "Voeg eerst minstens één UTM-hok toe via Instellingen."
+                            getString(R.string.profile_add_utm_first)
                         },
                         Toast.LENGTH_LONG
                     ).show()
@@ -239,7 +259,7 @@ class StartActivity : AppCompatActivity() {
                 progress.dismiss()
                 Toast.makeText(
                     this@StartActivity,
-                    "Basisgegevens konden niet worden geladen",
+                    getString(R.string.profile_base_load_failed),
                     Toast.LENGTH_LONG
                 ).show()
             }
@@ -251,7 +271,7 @@ class StartActivity : AppCompatActivity() {
             displayProfileSettings(profile)
             return
         }
-        val progress = ProgressDialogHelper.show(this, "Basisgegevens laden…")
+        val progress = ProgressDialogHelper.show(this, getString(R.string.profile_loading_progress))
         lifecycleScope.launch {
             try {
                 currentProfile = UserProfileStore.read(this@StartActivity)
@@ -261,7 +281,7 @@ class StartActivity : AppCompatActivity() {
                 progress.dismiss()
                 Toast.makeText(
                     this@StartActivity,
-                    "Basisgegevens konden niet worden geladen",
+                    getString(R.string.profile_base_load_failed),
                     Toast.LENGTH_LONG
                 ).show()
             }
@@ -310,26 +330,28 @@ class StartActivity : AppCompatActivity() {
         fun renderHomeLocation() {
             val home = savedHomeLocation
             homeLocationStatus.text = if (home == null) {
-                "Sla je woonadres eenmalig op als vertrekpunt Thuis."
+                getString(R.string.profile_home_location_prompt)
             } else {
-                String.format(
-                    Locale.getDefault(),
-                    "Thuis opgeslagen: %s (%.5f, %.5f)",
+                getString(
+                    R.string.profile_home_location_saved_format,
                     home.addressLabel,
                     home.latitude,
                     home.longitude
                 )
             }
             saveHomeLocationButton.setText(
-                if (home == null) "Woonadres opslaan als Thuis" else "Thuis bijwerken"
+                if (home == null) R.string.profile_home_save_button else R.string.profile_home_update_button
             )
         }
 
         renderHomeLocation()
 
         fun updateAssignedBlockSelectionStatus() {
-            assignedBlocksSelectionStatus.text =
-                "${selectedAssignedBlocks.size} van ${assignedBlocks.size} UTM-hokken geselecteerd voor deze route"
+            assignedBlocksSelectionStatus.text = getString(
+                R.string.profile_utm_selection_status,
+                selectedAssignedBlocks.size,
+                assignedBlocks.size
+            )
             generateAssignedRoute.isEnabled = selectedAssignedBlocks.isNotEmpty()
         }
 
@@ -348,7 +370,7 @@ class StartActivity : AppCompatActivity() {
                     isCheckable = true
                     isChecked = code in selectedAssignedBlocks
                     isCloseIconVisible = true
-                    contentDescription = "Selecteer UTM-hok $label voor deze route"
+                    contentDescription = getString(R.string.profile_utm_chip_desc, label)
                     setOnCheckedChangeListener { _, checked ->
                         if (checked) {
                             selectedAssignedBlocks.add(code)
@@ -374,12 +396,11 @@ class StartActivity : AppCompatActivity() {
                 assignedBlockInput.text?.toString().orEmpty()
             )
             if (block == null) {
-                assignedBlockLayout.error =
-                    "Gebruik een code zoals DS9876 of 31U DS9876 (1 km)"
+                assignedBlockLayout.error = getString(R.string.profile_utm_invalid_code)
                 return@setOnClickListener
             }
             if (!assignedBlocks.add(block.code)) {
-                assignedBlockLayout.error = "Dit hok is al toegevoegd"
+                assignedBlockLayout.error = getString(R.string.profile_utm_duplicate_code)
                 return@setOnClickListener
             }
             selectedAssignedBlocks.add(block.code)
@@ -389,10 +410,10 @@ class StartActivity : AppCompatActivity() {
         }
 
         val dialog = AlertDialog.Builder(this)
-            .setTitle("Instellingen")
+            .setTitle(R.string.profile_settings_title)
             .setView(content)
-            .setNegativeButton("Annuleren", null)
-            .setPositiveButton("Bewaren", null)
+            .setNegativeButton(R.string.action_cancel, null)
+            .setPositiveButton(R.string.action_store, null)
             .create()
         saveHomeLocationButton.setOnClickListener {
             val enteredStreet = street.text?.toString()?.trim().orEmpty()
@@ -401,15 +422,15 @@ class StartActivity : AppCompatActivity() {
             if (enteredStreet.isBlank() || enteredPostalCode.isBlank() ||
                 enteredMunicipality.isBlank()
             ) {
-                streetLayout.error = if (enteredStreet.isBlank()) "Vul straat en nummer in" else null
+                streetLayout.error = if (enteredStreet.isBlank()) getString(R.string.profile_error_street) else null
                 postalCodeLayout.error =
-                    if (enteredPostalCode.isBlank()) "Vul je postnummer in" else null
+                    if (enteredPostalCode.isBlank()) getString(R.string.profile_error_postal_code) else null
                 municipalityLayout.error =
-                    if (enteredMunicipality.isBlank()) "Vul je woonplaats in" else null
+                    if (enteredMunicipality.isBlank()) getString(R.string.profile_error_municipality) else null
                 return@setOnClickListener
             }
             saveHomeLocationButton.isEnabled = false
-            val progress = ProgressDialogHelper.show(this, "Thuislocatie opzoeken…")
+            val progress = ProgressDialogHelper.show(this, getString(R.string.profile_home_geocoding_progress))
             lifecycleScope.launch {
                 try {
                     val location = withContext(Dispatchers.IO) {
@@ -426,14 +447,14 @@ class StartActivity : AppCompatActivity() {
                     renderHomeLocation()
                     Toast.makeText(
                         this@StartActivity,
-                        "Vertrekplaats Thuis opgeslagen",
+                        getString(R.string.profile_home_saved_toast),
                         Toast.LENGTH_LONG
                     ).show()
                 } catch (error: Exception) {
                     android.util.Log.e("StartActivity", "Thuislocatie opslaan mislukt", error)
                     Toast.makeText(
                         this@StartActivity,
-                        error.message ?: "Thuislocatie kon niet worden opgeslagen",
+                        error.message ?: getString(R.string.profile_home_save_failed),
                         Toast.LENGTH_LONG
                     ).show()
                 } finally {
@@ -444,34 +465,33 @@ class StartActivity : AppCompatActivity() {
         }
         generateAssignedRoute.setOnClickListener {
             if (savedHomeLocation == null) {
-                homeLocationStatus.text =
-                    "Sla eerst je woonadres op als vertrekpunt Thuis."
+                homeLocationStatus.text = getString(R.string.profile_route_need_home)
                 settingsScroll.post {
                     settingsScroll.smoothScrollTo(0, homeLocationStatus.top)
                 }
                 Toast.makeText(
                     this,
-                    "Sla eerst je woonadres op als vertrekpunt Thuis.",
+                    getString(R.string.profile_route_need_home),
                     Toast.LENGTH_LONG
                 ).show()
                 return@setOnClickListener
             }
             if (!assignedBlockInput.text.isNullOrBlank()) {
-                assignedBlockLayout.error = "Voeg dit hok eerst toe met de knop hierboven"
+                assignedBlockLayout.error = getString(R.string.profile_utm_add_pending_first)
                 settingsScroll.post {
                     settingsScroll.smoothScrollTo(0, assignedBlockLayout.top)
                 }
                 return@setOnClickListener
             }
             if (assignedBlocks.isEmpty()) {
-                assignedBlockLayout.error = "Voeg minstens één UTM-hok toe"
+                assignedBlockLayout.error = getString(R.string.profile_utm_add_minimum_one)
                 settingsScroll.post {
                     settingsScroll.smoothScrollTo(0, assignedBlockLayout.top)
                 }
                 return@setOnClickListener
             }
             if (selectedAssignedBlocks.isEmpty()) {
-                routeGenerationStatus.text = "Selecteer minstens één UTM-hok voor deze route."
+                routeGenerationStatus.text = getString(R.string.profile_utm_select_minimum_one)
                 settingsScroll.post {
                     settingsScroll.smoothScrollTo(0, assignedBlocksList.top)
                 }
@@ -480,8 +500,8 @@ class StartActivity : AppCompatActivity() {
             val selectedBlocksForRoute = selectedAssignedBlocks.toSet()
             val routeProfile = profile.copy(assignedUtmBlocks = assignedBlocks.toSet())
             generateAssignedRoute.isEnabled = false
-            routeGenerationStatus.text = "UTM-hokken opslaan en routekaart openen…"
-            val progress = ProgressDialogHelper.show(this, "UTM-hokken opslaan…")
+            routeGenerationStatus.text = getString(R.string.profile_route_saving_status)
+            val progress = ProgressDialogHelper.show(this, getString(R.string.profile_route_saving_progress))
             lifecycleScope.launch {
                 try {
                     UserProfileStore.save(this@StartActivity, routeProfile)
@@ -499,7 +519,7 @@ class StartActivity : AppCompatActivity() {
                     generateAssignedRoute.isEnabled = true
                     android.util.Log.e("StartActivity", "UTM-hokken voor route opslaan mislukt", error)
                     routeGenerationStatus.text =
-                        error.message ?: "De routekaart kon niet worden geopend."
+                        error.message ?: getString(R.string.profile_route_open_failed)
                     Toast.makeText(
                         this@StartActivity,
                         routeGenerationStatus.text,
@@ -511,18 +531,18 @@ class StartActivity : AppCompatActivity() {
         dialog.setOnShowListener {
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                 if (!assignedBlockInput.text.isNullOrBlank()) {
-                    assignedBlockLayout.error = "Voeg dit hok eerst toe met de knop hierboven"
+                    assignedBlockLayout.error = getString(R.string.profile_utm_add_pending_first)
                     return@setOnClickListener
                 }
                 val enteredEmail = email.text?.toString()?.trim().orEmpty()
-                fullNameLayout.error = if (fullName.text.isNullOrBlank()) "Vul je volledige naam in" else null
-                streetLayout.error = if (street.text.isNullOrBlank()) "Vul straat en nummer in" else null
-                postalCodeLayout.error = if (postalCode.text.isNullOrBlank()) "Vul je postnummer in" else null
-                municipalityLayout.error = if (municipality.text.isNullOrBlank()) "Vul je woonplaats in" else null
-                phoneLayout.error = if (phone.text.isNullOrBlank()) "Vul je telefoonnummer of GSM in" else null
+                fullNameLayout.error = if (fullName.text.isNullOrBlank()) getString(R.string.profile_error_full_name) else null
+                streetLayout.error = if (street.text.isNullOrBlank()) getString(R.string.profile_error_street) else null
+                postalCodeLayout.error = if (postalCode.text.isNullOrBlank()) getString(R.string.profile_error_postal_code) else null
+                municipalityLayout.error = if (municipality.text.isNullOrBlank()) getString(R.string.profile_error_municipality) else null
+                phoneLayout.error = if (phone.text.isNullOrBlank()) getString(R.string.profile_error_phone) else null
                 emailLayout.error = when {
-                    enteredEmail.isBlank() -> "Vul je e-mailadres in"
-                    !Patterns.EMAIL_ADDRESS.matcher(enteredEmail).matches() -> "Vul een geldig e-mailadres in"
+                    enteredEmail.isBlank() -> getString(R.string.profile_error_email_empty)
+                    !Patterns.EMAIL_ADDRESS.matcher(enteredEmail).matches() -> getString(R.string.profile_error_email_invalid)
                     else -> null
                 }
                 val invalid = listOf(
@@ -545,7 +565,7 @@ class StartActivity : AppCompatActivity() {
                 dialog.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled = false
                 val savingProgress = ProgressDialogHelper.show(
                     this@StartActivity,
-                    "Instellingen bewaren…"
+                    getString(R.string.profile_saving_progress)
                 )
                 lifecycleScope.launch {
                     try {
@@ -557,7 +577,7 @@ class StartActivity : AppCompatActivity() {
                         dialog.dismiss()
                         Toast.makeText(
                             this@StartActivity,
-                            "Instellingen bewaard op dit toestel",
+                            getString(R.string.profile_saved_toast),
                             Toast.LENGTH_SHORT
                         ).show()
                     } catch (error: IOException) {
@@ -565,7 +585,7 @@ class StartActivity : AppCompatActivity() {
                         dialog.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled = true
                         Toast.makeText(
                             this@StartActivity,
-                            "Basisgegevens konden niet worden opgeslagen",
+                            getString(R.string.profile_save_failed),
                             Toast.LENGTH_LONG
                         ).show()
                     }
@@ -581,10 +601,10 @@ class StartActivity : AppCompatActivity() {
     private fun updateProfileSummary() {
         views.profileSummary.text = when {
             !isProfileComplete(currentProfile) ->
-                "Stel je persoonsgegevens in via Instellingen."
+                getString(R.string.profile_summary_missing_personal)
             currentProfile.assignedUtmBlocks.isEmpty() ->
-                "Voeg minstens één UTM-hok toe via Instellingen."
-            else -> "Je gegevens en UTM-hokken zijn ingesteld."
+                getString(R.string.profile_summary_missing_utm)
+            else -> getString(R.string.profile_summary_complete)
         }
     }
 
@@ -601,10 +621,10 @@ class StartActivity : AppCompatActivity() {
         if (isClosing) return
         isClosing = true
         views.exitApp.isEnabled = false
-        views.exitApp.setText("Gegevens veilig wegschrijven…")
+        views.exitApp.setText(R.string.exit_saving_progress)
         safeExitProgress = ProgressDialogHelper.show(
             this,
-            "Gegevens veilig wegschrijven…"
+            getString(R.string.exit_saving_progress)
         )
         val context = applicationContext
         val executor = updateExecutor
@@ -637,7 +657,7 @@ class StartActivity : AppCompatActivity() {
                     views.exitApp.setText(R.string.exit_app)
                     Toast.makeText(
                         this,
-                        "Gegevens konden niet veilig worden weggeschreven. Probeer opnieuw.",
+                        getString(R.string.exit_failed_toast),
                         Toast.LENGTH_LONG
                     ).show()
                 }
@@ -645,8 +665,58 @@ class StartActivity : AppCompatActivity() {
         }, "athena-safe-exit").start()
     }
 
+    private fun isWelcomeDialogHidden(): Boolean =
+        getSharedPreferences(PREFS_START_UI, MODE_PRIVATE)
+            .getBoolean(KEY_HIDE_WELCOME_DIALOG, false)
+
+    private fun setWelcomeDialogHidden(hidden: Boolean) {
+        getSharedPreferences(PREFS_START_UI, MODE_PRIVATE)
+            .edit()
+            .putBoolean(KEY_HIDE_WELCOME_DIALOG, hidden)
+            .apply()
+    }
+
+    private fun showWelcomeDialog() {
+        if (welcomeDialog?.isShowing == true) return
+        val dialog = Dialog(this)
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
+        val content = layoutInflater.inflate(R.layout.dialog_welcome_guide, null, false)
+        val dontShowAgain = content.findViewById<MaterialCheckBox>(R.id.cb_welcome_dont_show_again)
+        val closeButton = content.findViewById<MaterialButton>(R.id.btn_welcome_close)
+
+        dontShowAgain.isChecked = isWelcomeDialogHidden()
+        dontShowAgain.setOnCheckedChangeListener { _, isChecked ->
+            setWelcomeDialogHidden(isChecked)
+        }
+        closeButton.setOnClickListener {
+            setWelcomeDialogHidden(dontShowAgain.isChecked)
+            dialog.dismiss()
+        }
+
+        dialog.setContentView(content)
+        dialog.setCancelable(true)
+        dialog.setCanceledOnTouchOutside(true)
+        dialog.setOnDismissListener {
+            if (welcomeDialog === dialog) {
+                welcomeDialog = null
+            }
+        }
+        dialog.window?.apply {
+            setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+            val metrics = resources.displayMetrics
+            val maxWidth = minOf(
+                (metrics.widthPixels * 0.92f).toInt(),
+                (520 * metrics.density).toInt()
+            )
+            val maxHeight = (metrics.heightPixels * 0.84f).toInt()
+            setLayout(maxWidth, maxHeight)
+        }
+        welcomeDialog = dialog
+        dialog.show()
+    }
+
     private fun flushSharedPreferences(context: android.content.Context) {
-        listOf("athena_storage", "app_updates", "survey_state").forEach { name ->
+        listOf("athena_storage", "app_updates", "survey_state", PREFS_START_UI).forEach { name ->
             val saved = context.getSharedPreferences(name, MODE_PRIVATE).edit().commit()
             if (!saved) throw IOException("Voorkeuren '$name' konden niet worden weggeschreven")
         }
@@ -656,6 +726,8 @@ class StartActivity : AppCompatActivity() {
         updateExecutor.shutdownNow()
         updateCheckProgress?.dismiss()
         safeExitProgress?.dismiss()
+        welcomeDialog?.dismiss()
+        welcomeDialog = null
         _views?.root?.let { ViewCompat.setOnApplyWindowInsetsListener(it, null) }
         _views = null
         super.onDestroy()
@@ -663,5 +735,8 @@ class StartActivity : AppCompatActivity() {
 
     companion object {
         const val EXTRA_OPEN_SETTINGS = "be.npmiddenkust.athena.OPEN_SETTINGS"
+        const val EXTRA_SHOW_WELCOME_ON_LAUNCH = "be.npmiddenkust.athena.SHOW_WELCOME_ON_LAUNCH"
+        private const val PREFS_START_UI = "athena_start_ui"
+        private const val KEY_HIDE_WELCOME_DIALOG = "hide_welcome_dialog"
     }
 }

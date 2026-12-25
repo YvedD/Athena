@@ -6,4 +6,40 @@
     <color name="vt5_green">#80D97A</color>
     <color name="vt5_orange">#FFA94D</color>
     <color name="vt5_red">#FF6B6B</color>
+    <color name="vt5_purple">#9103A9</color>
+
+    <!-- 500x500m kwadranten: kleuren van de lijnen -->
+    <color name="map_subgrid_500m_center_stroke">#FF008CFF</color>
+    <color name="map_subgrid_500m_other_stroke">#CC008CFF</color>
+
+    <!--
+        500x500m kwadranten: soort lijn (map_subgrid_500m_line_style)
+        Mogelijke codes:
+          - solid        : volle lijn (ononderbroken)
+          - dashed       : streepjeslijn (standaard: 12, 10)
+          - long_dashed  : lange streepjeslijn (24, 12)
+          - dotted       : puntjeslijn (4, 8)
+          - dash_dot     : stippellijn / streep-puntlijn (16, 8, 4, 8)
+          - dash_dot_dot : streep-punt-puntlijn (16, 6, 4, 6, 4, 6)
+          - eigen patroon: kommagescheiden even aantal getallen > 0, bv. "14,8" of "20,6,4,6"
+    -->
+    <string name="map_subgrid_500m_line_style" translatable="false">dash_dot</string>
+
+    <!-- 500x500m kwadranten: kleuren van de kwadrantlabels (1, 2, 3, 4) -->
+    <color name="map_quadrant_label_light_center">#1B5E20</color>
+    <color name="map_quadrant_label_light_other">#991B5E20</color>
+    <color name="map_quadrant_label_light_halo">#CCFFFFFF</color>
+    <color name="map_quadrant_label_dark_center">#8FC99E</color>
+    <color name="map_quadrant_label_dark_other">#998FC99E</color>
+    <color name="map_quadrant_label_dark_halo">#CC0D1110</color>
+
+    <!-- UTM 1x1km hokkencode (bv. DS9875): lettergrootte en tekstkleuren -->
+    <dimen name="map_utm_code_text_size">14sp</dimen>
+    <color name="map_utm_code_light_center">#1B5E20</color>
+    <color name="map_utm_code_light_other">#991B5E20</color>
+    <color name="map_utm_code_light_halo">#E6FFFFFF</color>
+    <color name="map_utm_code_dark_center">#D7F2DC</color>
+    <color name="map_utm_code_dark_other">#D7F2DC</color>
+    <color name="map_utm_code_dark_halo">#E60D1110</color>
+
 </resources>

@@ -43,24 +43,24 @@ class SessionsFragment : Fragment() {
     private lateinit var standplaatsContainer: LinearLayout
 
     private val textKeys = listOf(
-        "waarnemer_naam" to "Naam waarnemer",
-        "waarnemer_straat" to "Straat + nummer",
-        "waarnemer_postcode" to "Postnummer",
-        "waarnemer_gemeente" to "Woonplaats",
-        "waarnemer_tel" to "Tel",
-        "waarnemer_email" to "E-mail",
-        "medewaarnemers" to "Medewaarnemers",
-        "teldatum" to "Teldatum (dd/mm/jjjj)",
-        "stafkaartnummer" to "Stafkaartnummer (bv. ES0175)",
-        "gemeente_telgebied" to "Gemeente waarin gebied ligt",
-        "temperatuur_c" to "Temperatuur (\u00b0C)"
+        "waarnemer_naam" to R.string.sessions_field_observer_name,
+        "waarnemer_straat" to R.string.sessions_field_street,
+        "waarnemer_postcode" to R.string.sessions_field_postal,
+        "waarnemer_gemeente" to R.string.sessions_field_municipality,
+        "waarnemer_tel" to R.string.sessions_field_phone,
+        "waarnemer_email" to R.string.sessions_field_email,
+        "medewaarnemers" to R.string.sessions_field_co_observers,
+        "teldatum" to R.string.sessions_field_date,
+        "stafkaartnummer" to R.string.sessions_field_map_sheet,
+        "gemeente_telgebied" to R.string.sessions_field_area_municipality,
+        "temperatuur_c" to R.string.sessions_field_temp
     )
 
     private val chipOptions = linkedMapOf(
-        "neerslag" to ("Neerslag" to listOf("Droog", "Buien", "Sneeuw", "Hagel", "Mist", "Motregen")),
-        "bewolking" to ("Bewolking" to listOf("Hemel open", "Hemel half-open", "Hemel bedekt")),
-        "maan" to ("Maan" to listOf("Volle maan", "Halve maan", "Nieuwe maan")),
-        "wind" to ("Wind" to listOf("Windstil", "Lichte wind", "Stevige bries", "Storm"))
+        "neerslag" to (R.string.sessions_chip_precip to listOf("Droog", "Buien", "Sneeuw", "Hagel", "Mist", "Motregen")),
+        "bewolking" to (R.string.sessions_chip_cloud to listOf("Hemel open", "Hemel half-open", "Hemel bedekt")),
+        "maan" to (R.string.sessions_chip_moon to listOf("Volle maan", "Halve maan", "Nieuwe maan")),
+        "wind" to (R.string.sessions_chip_wind to listOf("Windstil", "Lichte wind", "Stevige bries", "Storm"))
     )
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
@@ -74,7 +74,7 @@ class SessionsFragment : Fragment() {
         current = SurveyRoundStore.activeRound(requireContext()) - 1
         buildForm()
 
-        for (i in 1..roundCount) binding.tabsRounds.addTab(binding.tabsRounds.newTab().setText("Ronde $i"))
+        for (i in 1..roundCount) binding.tabsRounds.addTab(binding.tabsRounds.newTab().setText(getString(R.string.round_number_format, i)))
         binding.tabsRounds.getTabAt(current)?.select()
         populate(current)
 
@@ -93,12 +93,12 @@ class SessionsFragment : Fragment() {
 
         binding.btnSaveSession.setOnClickListener {
             rounds[current] = collect()
-            binding.tvSessionStatus.text = "Ronde ${current + 1} opslaan…"
+            binding.tvSessionStatus.text = getString(R.string.sessions_saving_round_format, current + 1)
             try {
                 saveToFile()
             } catch (e: Exception) {
                 android.util.Log.e("SessionsFragment", "JSON-back-up opslaan mislukt", e)
-                binding.tvSessionStatus.text = "Back-up opslaan mislukt; Room wordt nog opgeslagen…"
+                binding.tvSessionStatus.setText(R.string.sessions_backup_failed_room_saving)
             }
             persistRounds()
         }
@@ -131,30 +131,30 @@ class SessionsFragment : Fragment() {
         textFields.clear()
         chipGroups.clear()
 
-        c.addView(section("Waarnemer"))
+        c.addView(section(getString(R.string.sessions_section_observer)))
         for (k in listOf("waarnemer_naam", "waarnemer_straat", "waarnemer_postcode", "waarnemer_gemeente", "waarnemer_tel", "waarnemer_email", "medewaarnemers", "teldatum")) {
             addTextField(c, k)
         }
-        c.addView(section("Bezocht gebied"))
-        c.addView(outlinedButton("GPS – huidig UTM-hok") {
+        c.addView(section(getString(R.string.sessions_section_area)))
+        c.addView(outlinedButton(getString(R.string.sessions_btn_gps_utm)) {
             withLocation { loc ->
                 val cell = UtmUtil.cellFor(loc.latitude, loc.longitude)
                 if (cell == null) {
-                    binding.tvSessionStatus.text = "UTM-hok niet te bepalen"
+                    binding.tvSessionStatus.setText(R.string.sessions_utm_unknown)
                 } else {
                     textFields["stafkaartnummer"]?.setText(cell.hok)
-                    binding.tvSessionStatus.text = "Locatie: hok ${cell.hok}, kwadrant ${cell.kwadrant}"
+                    binding.tvSessionStatus.text = getString(R.string.sessions_location_format, cell.hok, cell.kwadrant)
                 }
             }
         })
         for (k in listOf("stafkaartnummer", "gemeente_telgebied")) addTextField(c, k)
 
-        c.addView(section("Weersomstandigheden"))
-        c.addView(outlinedButton("Auto weer (YR.no)") { fetchWeather() })
+        c.addView(section(getString(R.string.sessions_section_weather)))
+        c.addView(outlinedButton(getString(R.string.sessions_btn_auto_weather)) { fetchWeather() })
         addTextField(c, "temperatuur_c")
         for ((key, pair) in chipOptions) {
             val label = TextView(requireContext()).apply {
-                text = pair.first
+                setText(pair.first)
                 setTextColor(Color.parseColor("#B8C7C0"))
                 textSize = 12f
                 setPadding(0, 12, 0, 0)
@@ -174,18 +174,18 @@ class SessionsFragment : Fragment() {
             c.addView(group)
         }
 
-        c.addView(section("Waarnemingen per standplaats"))
+        c.addView(section(getString(R.string.sessions_section_stations)))
         standplaatsContainer = LinearLayout(requireContext()).apply { orientation = LinearLayout.VERTICAL }
         c.addView(standplaatsContainer)
         val add = MaterialButton(requireContext(), null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
-            text = "+ Standplaats toevoegen"
+            setText(R.string.sessions_btn_add_station)
             setOnClickListener { addStandplaats(null) }
         }
         c.addView(add)
     }
 
     private fun addTextField(parent: LinearLayout, key: String) {
-        val hint = textKeys.first { it.first == key }.second
+        val hint = getString(textKeys.first { it.first == key }.second)
         val (til, edit) = field(hint)
         if (key == "temperatuur_c") edit.inputType = android.text.InputType.TYPE_CLASS_NUMBER or
                 android.text.InputType.TYPE_NUMBER_FLAG_SIGNED or android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL
@@ -213,7 +213,7 @@ class SessionsFragment : Fragment() {
             box.addView(til)
             return til
         }
-        tagged("Standplaats (hoknummer stafkaart, bv. ES017522)", "code", data?.optString("code"))
+        tagged(getString(R.string.sessions_field_station_code), "code", data?.optString("code"))
         val savedLocation = JSONObject().apply {
             if (data?.has("lat") == true && data.has("lon")) {
                 put("lat", data.optDouble("lat"))
@@ -227,7 +227,7 @@ class SessionsFragment : Fragment() {
             visibility = View.GONE
             text = savedLocation.toString()
         })
-        box.addView(outlinedButton("GPS – hok + kwadrant invullen") {
+        box.addView(outlinedButton(getString(R.string.sessions_btn_gps_station)) {
             withLocation { loc ->
                 val cell = UtmUtil.cellFor(loc.latitude, loc.longitude)
                 if (cell != null) {
@@ -238,19 +238,19 @@ class SessionsFragment : Fragment() {
                         .put("utm", cell.hok)
                         .put("quadrant", cell.kwadrant)
                         .toString()
-                    binding.tvSessionStatus.text = "Standplaats: hok ${cell.hok}, kwadrant ${cell.kwadrant}"
+                    binding.tvSessionStatus.text = getString(R.string.sessions_station_location_format, cell.hok, cell.kwadrant)
                 }
             }
         })
-        tagged("Startuur casette (uu:mm)", "startuur_casette", data?.optString("startuur_casette"))
+        tagged(getString(R.string.sessions_field_cassette_start), "startuur_casette", data?.optString("startuur_casette"))
         val obs = data?.optJSONArray("waarnemingen")
         for (i in 0 until 3) {
             val o = obs?.optJSONObject(i)
-            tagged("Nr. waarneming ${i + 1}", "nr_$i", o?.optString("nr"))
-            tagged("Roept vanaf ${i + 1} (uu:mm)", "roept_$i", o?.optString("roept_vanaf"))
+            tagged(getString(R.string.sessions_field_obs_nr_format, i + 1), "nr_$i", o?.optString("nr"))
+            tagged(getString(R.string.sessions_field_calling_from_format, i + 1), "roept_$i", o?.optString("roept_vanaf"))
         }
         val remove = MaterialButton(ctx, null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
-            text = "Standplaats verwijderen"
+            setText(R.string.sessions_btn_remove_station)
             setOnClickListener { standplaatsContainer.removeView(box) }
         }
         box.addView(remove)
@@ -265,7 +265,7 @@ class SessionsFragment : Fragment() {
         androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions()
     ) { res ->
         if (res.values.any { it }) pendingLocationAction?.let { withLocation(it) }
-        else binding.tvSessionStatus.text = "Locatietoestemming geweigerd"
+        else binding.tvSessionStatus.setText(R.string.sessions_location_denied)
         pendingLocationAction = null
     }
 
@@ -294,16 +294,16 @@ class SessionsFragment : Fragment() {
             lm.isProviderEnabled(android.location.LocationManager.GPS_PROVIDER) -> android.location.LocationManager.GPS_PROVIDER
             lm.isProviderEnabled(android.location.LocationManager.NETWORK_PROVIDER) -> android.location.LocationManager.NETWORK_PROVIDER
             else -> {
-                binding.tvSessionStatus.text = "Locatie staat uit op het toestel"
+                binding.tvSessionStatus.setText(R.string.sessions_location_disabled)
                 return
             }
         }
-        binding.tvSessionStatus.text = "Locatie bepalen…"
-        val progress = ProgressDialogHelper.show(ctx, "Locatie bepalen…")
+        binding.tvSessionStatus.setText(R.string.sessions_location_fetching)
+        val progress = ProgressDialogHelper.show(ctx, getString(R.string.sessions_location_fetching))
         val deliver = { loc: android.location.Location? ->
             progress.dismiss()
             if (_binding != null) {
-                if (loc == null) binding.tvSessionStatus.text = "Geen locatie gevonden, probeer opnieuw"
+                if (loc == null) binding.tvSessionStatus.setText(R.string.sessions_location_not_found)
                 else action(loc)
             }
         }
@@ -317,10 +317,10 @@ class SessionsFragment : Fragment() {
 
     private fun fetchWeather() {
         withLocation { loc ->
-            binding.tvSessionStatus.text = "Weer ophalen bij YR.no…"
+            binding.tvSessionStatus.setText(R.string.weather_fetching_progress)
             val progress = ProgressDialogHelper.show(
                 requireContext(),
-                "Weer ophalen bij YR.no…"
+                getString(R.string.weather_fetching_progress)
             )
             WeatherService.fetch(loc.latitude, loc.longitude) { result ->
                 progress.dismiss()
@@ -329,7 +329,7 @@ class SessionsFragment : Fragment() {
                     onSuccess = ::applyWeather,
                     onFailure = {
                         android.util.Log.e("SessionsFragment", "YR.no weersgegevens ophalen mislukt", it)
-                        binding.tvSessionStatus.text = "Weer ophalen mislukt (internet?)"
+                        binding.tvSessionStatus.setText(R.string.sessions_weather_failed)
                     }
                 )
             }
@@ -354,8 +354,12 @@ class SessionsFragment : Fragment() {
         selectChip("bewolking", weather.cloudCover)
         selectChip("wind", weather.wind)
         selectChip("maan", weather.moonPhase)
-        binding.tvSessionStatus.text =
-            "Weer ingevuld (YR.no): ${weather.precipitation}, ${weather.cloudCover}, ${weather.temperatureC.ifBlank { "?" }}°C"
+        binding.tvSessionStatus.text = getString(
+            R.string.sessions_weather_filled_format,
+            weather.precipitation,
+            weather.cloudCover,
+            weather.temperatureC.ifBlank { "?" }
+        )
     }
 
     // ---------- Data <-> formulier ----------
@@ -531,13 +535,13 @@ class SessionsFragment : Fragment() {
                         }
                     }
                     populate(current)
-                    binding.tvSessionStatus.text = "Rondes geladen uit de lokale database"
+                    binding.tvSessionStatus.setText(R.string.sessions_rounds_loaded)
                 }
             } catch (e: Exception) {
                 android.util.Log.e("SessionsFragment", "Rondes laden uit Room mislukt", e)
                 SurveyDatabaseProvider.onMain {
                     if (_binding != null) {
-                        binding.tvSessionStatus.text = "Rondes konden niet uit de database worden geladen"
+                        binding.tvSessionStatus.setText(R.string.sessions_rounds_load_failed)
                     }
                 }
             }
@@ -555,15 +559,18 @@ class SessionsFragment : Fragment() {
                 snapshots.forEach { SurveyRoundStore.saveFormRound(context, yearToSave, it) }
                 SurveyDatabaseProvider.onMain {
                     if (_binding != null) {
-                        binding.tvSessionStatus.text =
-                            "Ronde ${current + 1} opgeslagen (${rounds[current].optString("teldatum")})"
+                        binding.tvSessionStatus.text = getString(
+                            R.string.sessions_round_saved_format,
+                            current + 1,
+                            rounds[current].optString("teldatum")
+                        )
                     }
                 }
             } catch (e: Exception) {
                 android.util.Log.e("SessionsFragment", "Rondes opslaan in Room mislukt", e)
                 SurveyDatabaseProvider.onMain {
                     if (_binding != null) {
-                        binding.tvSessionStatus.text = "Rondes konden niet in de database worden opgeslagen"
+                        binding.tvSessionStatus.setText(R.string.sessions_rounds_save_failed)
                     }
                 }
             }

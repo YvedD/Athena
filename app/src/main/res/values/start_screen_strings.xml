@@ -3,6 +3,38 @@
     <string name="start_screen_title">Welkom bij Athena</string>
     <string name="start_screen_subtitle">Je veldwerk, updates en instellingen op één plek.</string>
     <string name="profile_settings">Basisgegevens instellen</string>
-    <string name="save_and_continue">Verder naar Athena</string>
+    <string name="save_and_continue">Start Athena</string>
     <string name="exit_app">Afsluiten</string>
+
+    <string name="welcome_info_button_desc">Welkomstgids en uitleg tonen</string>
+    <string name="welcome_dialog_title">Welkom bij Athena</string>
+    <string name="welcome_dialog_subtitle">Snelstartgids voor je veldwerk</string>
+    <string name="welcome_dialog_intro">Fijn dat je Athena gebruikt! Deze app ondersteunt je van voorbereiding tot veldbezoek. Hieronder zie je in het kort wat Athena allemaal in huis heeft. Je kan dit overzicht later altijd opnieuw openen via het uitroepteken-icoontje linksboven op het startscherm.</string>
+    <string name="welcome_dialog_features_header">Wat deze app in huis heeft</string>
+
+    <string name="welcome_feature_maps_title">Verschillende kaartweergaves</string>
+    <string name="welcome_feature_maps_body">Op de veldwerkkaart schakel je vlot tussen een donkere nachtweergave (ideaal voor avond- en nachtwerk), een topografische dagkaart en satellietbeelden om landschapselementen en gebouwen duidelijk te herkennen. Op de overzichtkaart zie resultaten, toegewezen UTM hokken, en standplaatspunt.</string>
+
+    <string name="welcome_feature_voice_title">Spraakinvoer in het veld</string>
+    <string name="welcome_feature_voice_body">Richt de bovenkant van je toestel naar de roepende vogel en spreek je waarneming direct in. Athena bepaalt automatisch de richting via het kompas en zet de waarneming meteen op de kaart.</string>
+    <string name="welcome_feature_voice_tip">Belangrijk: gebruik altijd het woord \"OP\" tussen soortnaam en afstand — bijvoorbeeld: \"Steenuil OP 80 meter\".</string>
+
+    <string name="welcome_feature_profile_title">Persoonsgegevens instellen</string>
+    <string name="welcome_feature_profile_body">Via het tandwiel-icoon rechtsboven vul je éénmalig je naam, adres, telefoonnummer en e-mailadres in. Je kan daar ook je woonadres opslaan als vertrekpunt \"Thuis\".</string>
+
+    <string name="welcome_feature_utm_title">UTM-hokken instellen</string>
+    <string name="welcome_feature_utm_body">In Instellingen voeg je jouw toegewezen 1 × 1 km UTM-hokken toe (bv. DS9876 of 31U DS9876). Per veldtocht vink je eenvoudig aan welke hokken je wil meenemen.</string>
+
+    <string name="welcome_feature_navigation_title">Navigatiemodel &amp; beste route</string>
+    <string name="welcome_feature_navigation_body">Met het navigatie-icoon bovenaan (of vanuit Instellingen) berekent Athena automatisch de meest efficiënte route vanaf \"Thuis\" langs jouw geselecteerde UTM-hokken, compleet met routekaart.</string>
+
+    <string name="welcome_feature_updates_title">Automatisch updatesysteem</string>
+    <string name="welcome_feature_updates_body">Athena controleert zelf op nieuwere versies van de app. Zodra er een update klaarstaat verschijnt er een melding bij de updateknop en kan je de nieuwe versie rechtstreeks downloaden en installeren.</string>
+
+    <string name="welcome_feature_observations_title">Waarnemingenbeheer</string>
+    <string name="welcome_beta_badge">BÈTA</string>
+    <string name="welcome_feature_observations_body">Via het tabblad Waarnemingen bekijk en beheer je jouw geregistreerde veldwaarnemingen overzichtelijk op één plaats. Deze module is op dit moment in bèta en wordt verder uitgebreid.</string>
+
+    <string name="welcome_dont_show_again">Niet meer opnieuw tonen bij het opstarten</string>
+    <string name="welcome_close_button">Begrepen</string>
 </resources>

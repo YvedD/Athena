@@ -33,7 +33,7 @@
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="Waarneming op dit punt toevoegen?"
+                    android:text="@string/map_manual_obs_title"
                     android:textColor="@color/vt5_glass_title_text"
                     android:textSize="18sp"
                     android:textStyle="bold" />
@@ -50,7 +50,7 @@
                     style="@style/Widget.VT5.TextInputLayout.Glass"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:hint="Standplaats (optioneel)">
+                    android:hint="@string/map_manual_obs_station_hint">
 
                     <com.google.android.material.textfield.TextInputEditText
                         android:id="@+id/et_manual_station"
@@ -71,7 +71,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginEnd="8dp"
                         android:layout_weight="1"
-                        android:hint="Letter (bv. A)">
+                        android:hint="@string/map_manual_obs_code_hint">
 
                         <com.google.android.material.textfield.TextInputEditText
                             android:id="@+id/et_manual_code"
@@ -87,7 +87,7 @@
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:hint="Tijdstip (HH:mm)">
+                        android:hint="@string/map_manual_obs_time_hint">
 
                         <com.google.android.material.textfield.TextInputEditText
                             android:id="@+id/et_manual_time"
@@ -103,7 +103,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
-                    android:text="Type waarneming" />
+                    android:text="@string/observation_type_title" />
 
                 <RadioGroup
                     android:id="@+id/rg_manual_type"
@@ -118,7 +118,7 @@
                         android:layout_weight="1"
                         android:buttonTint="@color/vt5_glass_cyan_bright"
                         android:checked="true"
-                        android:text="Roepend"
+                        android:text="@string/observation_type_call"
                         android:textColor="@color/vt5_glass_title_text" />
 
                     <RadioButton
@@ -127,7 +127,7 @@
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
                         android:buttonTint="@color/vt5_glass_cyan_bright"
-                        android:text="Zicht"
+                        android:text="@string/observation_type_sight"
                         android:textColor="@color/vt5_glass_title_text" />
 
                     <RadioButton
@@ -136,7 +136,7 @@
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
                         android:buttonTint="@color/vt5_glass_cyan_bright"
-                        android:text="Beide"
+                        android:text="@string/observation_type_both"
                         android:textColor="@color/vt5_glass_title_text" />
                 </RadioGroup>
 
@@ -145,14 +145,14 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:buttonTint="@color/vt5_glass_cyan_bright"
-                    android:text="Simultaan roepend met andere steenuil"
+                    android:text="@string/map_manual_obs_simultaneous"
                     android:textColor="@color/vt5_glass_title_text" />
 
                 <com.google.android.material.textfield.TextInputLayout
                     style="@style/Widget.VT5.TextInputLayout.Glass"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:hint="Richting &amp; afstand (bv. NO · 150m)">
+                    android:hint="@string/map_manual_obs_direction_hint">
 
                     <com.google.android.material.textfield.TextInputEditText
                         android:id="@+id/et_manual_direction"
@@ -166,7 +166,7 @@
                     style="@style/Widget.VT5.TextInputLayout.Glass"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:hint="Opmerkingen">
+                    android:hint="@string/map_manual_obs_notes_hint">
 
                     <com.google.android.material.textfield.TextInputEditText
                         android:id="@+id/et_manual_notes"
@@ -188,7 +188,7 @@
                         style="@style/Widget.VT5.Button.Secondary"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Annuleren" />
+                        android:text="@string/action_cancel" />
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/btn_manual_observation_confirm"
@@ -196,7 +196,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginStart="10dp"
-                        android:text="Opslaan" />
+                        android:text="@string/action_save" />
                 </LinearLayout>
             </LinearLayout>
         </LinearLayout>

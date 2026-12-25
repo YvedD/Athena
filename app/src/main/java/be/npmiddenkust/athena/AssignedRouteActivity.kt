@@ -101,8 +101,10 @@ class AssignedRouteActivity : AppCompatActivity() {
             }
             if (newMode != selectedRouteMode) {
                 selectedRouteMode = newMode
-                binding.routeTitle.text =
-                    "Beste ${newMode.label.lowercase(Locale.getDefault())}route"
+                binding.routeTitle.text = getString(
+                    R.string.route_title_format,
+                    newMode.label.lowercase(Locale.getDefault())
+                )
                 if (blockGeometry.isNotEmpty() && !isCalculatingRoute) {
                     calculateRoute()
                 }
@@ -114,14 +116,14 @@ class AssignedRouteActivity : AppCompatActivity() {
     }
 
     private fun loadAssignedBlocks() {
-        val progress = ProgressDialogHelper.show(this, "UTM-hokken laden…")
+        val progress = ProgressDialogHelper.show(this, getString(R.string.route_loading_utm))
         lifecycleScope.launch {
             try {
                 val routeData = withContext(Dispatchers.IO) {
                     val profile = UserProfileStore.read(applicationContext)
                     val home = profile.homeLocation
                         ?: throw IllegalStateException(
-                            "Sla eerst je woonadres op als vertrekplaats Thuis in Instellingen."
+                            getString(R.string.route_need_home_settings)
                         )
                     val blocks = AssignedRouteGeometry.fromCodes(profile.assignedUtmBlocks)
                     val requestedCodes = intent
@@ -132,7 +134,7 @@ class AssignedRouteActivity : AppCompatActivity() {
                         .map { it.block.code }
                         .toSet()
                     require(selectedCodes.isNotEmpty()) {
-                        "Selecteer minstens één UTM-hok voor de route in Instellingen."
+                        getString(R.string.route_select_utm_settings)
                     }
                     blocks.also {
                         val quadrants = blocks.flatMap { geometry ->
@@ -168,15 +170,18 @@ class AssignedRouteActivity : AppCompatActivity() {
                 renderBlockSelection()
                 drawAssignedBlocks()
                 ProjectDataJsonStore.syncAsync(applicationContext)
-                binding.routeStatus.text =
-                    "Vertrek: Thuis · ${selectedBlockCodes.size} van ${blockGeometry.size} UTM-hokken geselecteerd"
+                binding.routeStatus.text = getString(
+                    R.string.route_status_departure_format,
+                    selectedBlockCodes.size,
+                    blockGeometry.size
+                )
                 binding.recalculateRoute.isEnabled = true
                 progress.dismiss()
                 calculateRoute()
             } catch (error: Exception) {
                 android.util.Log.e("AssignedRouteActivity", "UTM-hokken voor route laden mislukt", error)
                 binding.routeStatus.text =
-                    error.message ?: "UTM-hokken konden niet worden geladen."
+                    error.message ?: getString(R.string.route_load_failed)
                 Toast.makeText(
                     this@AssignedRouteActivity,
                     binding.routeStatus.text,
@@ -196,7 +201,7 @@ class AssignedRouteActivity : AppCompatActivity() {
             val polygon = Polygon(map).apply {
                 points = geometry.corners
                 outlinePaint.strokeWidth = 2f * resources.displayMetrics.density
-                title = "UTM-hok ${geometry.block.displayCode}"
+                title = getString(R.string.route_polygon_title_format, geometry.block.displayCode)
             }
             blockPolygons[geometry.block.code] = polygon
             map.overlays.add(polygon)
@@ -246,7 +251,7 @@ class AssignedRouteActivity : AppCompatActivity() {
                 false
             ) as Chip
             chip.text = geometry.block.displayCode
-            chip.contentDescription = "Selecteer UTM-hok ${geometry.block.code}"
+            chip.contentDescription = getString(R.string.route_chip_select_desc_format, geometry.block.code)
             chip.isChecked = geometry.block.code in selectedBlockCodes
             chip.setOnCheckedChangeListener { _, checked ->
                 if (checked) {
@@ -295,8 +300,11 @@ class AssignedRouteActivity : AppCompatActivity() {
     }
 
     private fun updateSelectionCount() {
-        binding.routeSelectionCount.text =
-            "${selectedBlockCodes.size} van ${blockGeometry.size} UTM-hokken geselecteerd · tik om te wijzigen"
+        binding.routeSelectionCount.text = getString(
+            R.string.route_selection_count_format,
+            selectedBlockCodes.size,
+            blockGeometry.size
+        )
     }
 
     private fun onBlockSelectionChanged() {
@@ -314,11 +322,13 @@ class AssignedRouteActivity : AppCompatActivity() {
             it is RouteLineOverlay || it is RoadStandplaatsOverlay
         }
         binding.assignedRouteMap.invalidate()
-        binding.routeStatus.text = if (selectedBlockCodes.isEmpty()) {
-            "Selecteer minstens één UTM-hok."
-        } else {
-            "Selectie bijgewerkt. Bereken de route opnieuw."
-        }
+        binding.routeStatus.setText(
+            if (selectedBlockCodes.isEmpty()) {
+                R.string.route_select_min_one
+            } else {
+                R.string.route_selection_updated
+            }
+        )
         binding.recalculateRoute.isEnabled =
             selectedBlockCodes.isNotEmpty() && !isCalculatingRoute
         updateSelectionCount()
@@ -327,13 +337,12 @@ class AssignedRouteActivity : AppCompatActivity() {
     private fun calculateRoute() {
         if (blockGeometry.isEmpty()) return
         if (selectedBlockCodes.isEmpty()) {
-            binding.routeStatus.text = "Selecteer minstens één UTM-hok."
+            binding.routeStatus.setText(R.string.route_select_min_one)
             return
         }
         val home = homeLocation
         if (home == null) {
-            binding.routeStatus.text =
-                "Sla eerst je woonadres op als vertrekplaats Thuis in Instellingen."
+            binding.routeStatus.setText(R.string.route_need_home_settings)
             return
         }
         val routeMode = selectedRouteMode
@@ -361,10 +370,9 @@ class AssignedRouteActivity : AppCompatActivity() {
         }
         binding.startNavigation.isEnabled = false
         binding.assignedRouteMap.invalidate()
-        binding.routeStatus.text =
-            "${routeMode.label}route berekenen…"
+        binding.routeStatus.text = getString(R.string.route_calculating_status_format, routeMode.label)
         routeProgress?.dismiss()
-        routeProgress = ProgressDialogHelper.show(this, "Beste route berekenen")
+        routeProgress = ProgressDialogHelper.show(this, getString(R.string.route_calculating_progress))
         lifecycleScope.launch {
             try {
                 val outcome = withContext(Dispatchers.IO) {
@@ -429,7 +437,7 @@ class AssignedRouteActivity : AppCompatActivity() {
                         )
                         Toast.makeText(
                             this@AssignedRouteActivity,
-                            "De route is berekend, maar kon niet worden klaargezet voor navigatie.",
+                            getString(R.string.route_nav_prepare_failed),
                             Toast.LENGTH_LONG
                         ).show()
                     }
@@ -445,7 +453,7 @@ class AssignedRouteActivity : AppCompatActivity() {
                     Toast.makeText(
                         this@AssignedRouteActivity,
                         error.message
-                            ?: "De standplaatsen konden niet in de overzichtskaart worden opgeslagen.",
+                            ?: getString(R.string.route_standplaats_save_failed),
                         Toast.LENGTH_LONG
                     ).show()
                 }
@@ -457,7 +465,7 @@ class AssignedRouteActivity : AppCompatActivity() {
                 )
                 if (!isFinishing && !isDestroyed) {
                     binding.routeStatus.text =
-                        error.message ?: "De route kon niet worden berekend."
+                        error.message ?: getString(R.string.route_calc_failed)
                     Toast.makeText(
                         this@AssignedRouteActivity,
                         binding.routeStatus.text,
@@ -500,9 +508,8 @@ class AssignedRouteActivity : AppCompatActivity() {
             map.overlays.add(HomeLocationOverlay(GeoPoint(it.latitude, it.longitude)))
         }
         map.overlays.add(RoadStandplaatsOverlay(route.snappedLocations))
-        binding.routeStatus.text = String.format(
-            Locale.getDefault(),
-            "%s vanaf Thuis · %d UTM-hokken · %d standplaatsen · %.1f km · geschat ca. %s",
+        binding.routeStatus.text = getString(
+            R.string.route_summary_format,
             route.mode.label,
             selectedBlockCodes.size,
             route.snappedLocations.size,
@@ -539,9 +546,8 @@ class AssignedRouteActivity : AppCompatActivity() {
             ProtocolFragment.ESTIMATED_STATION_DURATION_SECONDS
         val protocolMinutes = (protocolSeconds + 59L) / 60L
         val totalMinutes = travelMinutes + protocolMinutes
-        return String.format(
-            Locale.getDefault(),
-            "%d u %02d min",
+        return getString(
+            R.string.route_duration_format,
             totalMinutes / 60L,
             totalMinutes % 60L
         )
@@ -551,7 +557,7 @@ class AssignedRouteActivity : AppCompatActivity() {
         val route = currentRoute ?: return
         val routePlan = createNavigationRoutePlan(route)
         if (routePlan == null) {
-            Toast.makeText(this, "De route bevat geen geldige standplaatsvolgorde.", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, getString(R.string.route_invalid_order), Toast.LENGTH_LONG).show()
             return
         }
         val targets = routePlan.targets
@@ -582,7 +588,7 @@ class AssignedRouteActivity : AppCompatActivity() {
                 android.util.Log.e("AssignedRouteActivity", "Navigatieplan opslaan mislukt", error)
                 Toast.makeText(
                     this@AssignedRouteActivity,
-                    error.message ?: "Navigatie kon niet worden gestart.",
+                    error.message ?: getString(R.string.route_nav_start_failed),
                     Toast.LENGTH_LONG
                 ).show()
             } finally {
@@ -611,12 +617,13 @@ class AssignedRouteActivity : AppCompatActivity() {
         }
         val stationLabels = route.orderedStandplaatsIndexes.map { inputIndex ->
             val (blockCode, quadrant) = stationIdentifiers[inputIndex - 1]
-            "UTM $blockCode · kwadrant $quadrant"
+            getString(R.string.route_station_label_format, blockCode, quadrant)
         }
         val targets = stationTargets + listOfNotNull(
             homeLocation?.let { GeoPoint(it.latitude, it.longitude) }
         )
-        val labels = stationLabels + if (homeLocation != null) listOf("Thuis") else emptyList()
+        val homeLabel = getString(R.string.home_label)
+        val labels = stationLabels + if (homeLocation != null) listOf(homeLabel) else emptyList()
         if (targets.size < 2 || targets.size != labels.size) {
             return null
         }
@@ -625,7 +632,7 @@ class AssignedRouteActivity : AppCompatActivity() {
                 latitude = targets[index].latitude,
                 longitude = targets[index].longitude,
                 label = labels[index],
-                isHome = labels[index] == "Thuis"
+                isHome = labels[index] == homeLabel
             )
         }
         return NavigationRoutePlan(
@@ -639,7 +646,7 @@ class AssignedRouteActivity : AppCompatActivity() {
     private fun launchPngExport() {
         val map = binding.assignedRouteMap
         if (currentRoute == null || map.width <= 0 || map.height <= 0) {
-            Toast.makeText(this, "Bereken eerst een route.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, getString(R.string.route_calc_first), Toast.LENGTH_SHORT).show()
             return
         }
         try {
@@ -650,7 +657,7 @@ class AssignedRouteActivity : AppCompatActivity() {
             android.util.Log.e("AssignedRouteActivity", "PNG-kaart exporteren mislukt", error)
             Toast.makeText(
                 this,
-                "De kaart is te groot om als PNG op te slaan.",
+                getString(R.string.route_png_too_large),
                 Toast.LENGTH_LONG
             ).show()
         }
@@ -679,11 +686,7 @@ class AssignedRouteActivity : AppCompatActivity() {
             textSize = 12f * density
         }
         val distanceKm = currentRoute!!.distanceMeters / 1000.0
-        val caption = String.format(
-            Locale.getDefault(),
-            "© OpenStreetMap · OpenTopoMap  |  %.1f km",
-            distanceKm
-        )
+        val caption = getString(R.string.route_png_caption_format, distanceKm)
         canvas.drawText(
             caption,
             10f * density,
@@ -700,7 +703,7 @@ class AssignedRouteActivity : AppCompatActivity() {
             pendingExport = null
             return
         }
-        val progress = ProgressDialogHelper.show(this, "PNG-kaart opslaan…")
+        val progress = ProgressDialogHelper.show(this, getString(R.string.route_png_saving_progress))
         lifecycleScope.launch {
             try {
                 withContext(Dispatchers.IO) {
@@ -712,12 +715,12 @@ class AssignedRouteActivity : AppCompatActivity() {
                         }
                     }
                 }
-                Toast.makeText(this@AssignedRouteActivity, "Kaart opgeslagen als PNG.", Toast.LENGTH_LONG).show()
+                Toast.makeText(this@AssignedRouteActivity, getString(R.string.route_png_saved), Toast.LENGTH_LONG).show()
             } catch (error: Exception) {
                 android.util.Log.e("AssignedRouteActivity", "PNG-kaart opslaan mislukt", error)
                 Toast.makeText(
                     this@AssignedRouteActivity,
-                    error.message ?: "De PNG-kaart kon niet worden opgeslagen.",
+                    error.message ?: getString(R.string.route_png_save_failed),
                     Toast.LENGTH_LONG
                 ).show()
             } finally {

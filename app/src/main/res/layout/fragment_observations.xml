@@ -13,7 +13,7 @@
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Historische waarnemingen"
+            android:text="@string/observations_title"
             android:textColor="@color/vt5_glass_title_text"
             android:textSize="20sp"
             android:textStyle="bold" />
@@ -22,7 +22,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
-            android:text="Alle opgeslagen waarnemingen, van alle telrondes en datums."
+            android:text="@string/observations_subtitle"
             android:textColor="@color/vt5_glass_subtitle_text"
             android:textSize="13sp" />
 

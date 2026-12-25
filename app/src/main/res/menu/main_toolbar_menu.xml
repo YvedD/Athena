@@ -3,15 +3,15 @@
     xmlns:app="http://schemas.android.com/apk/res-auto">
     <item
         android:id="@+id/action_navigation"
-        android:icon="@android:drawable/ic_menu_directions"
+        android:icon="@drawable/ic_menu_directions"
         android:orderInCategory="1"
-        android:title="Navigatie"
+        android:title="@string/menu_navigation"
         app:showAsAction="always" />
     <item
         android:id="@+id/action_settings"
         android:icon="@drawable/ic_settings"
         android:orderInCategory="2"
-        android:title="Instellingen"
+        android:title="@string/menu_settings"
         app:showAsAction="always" />
     <item
         android:id="@+id/action_app_update"

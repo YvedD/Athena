@@ -16,7 +16,7 @@
             style="@style/Widget.VT5.TextInputLayout.Glass"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:hint="Volledige naam">
+            android:hint="@string/profile_hint_full_name">
 
             <com.google.android.material.textfield.TextInputEditText
                 android:id="@+id/full_name_input"
@@ -33,7 +33,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
-            android:hint="Straat + nummer">
+            android:hint="@string/profile_hint_street">
 
             <com.google.android.material.textfield.TextInputEditText
                 android:id="@+id/street_input"
@@ -57,7 +57,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginEnd="8dp"
                 android:layout_weight="1"
-                android:hint="Postnummer">
+                android:hint="@string/profile_hint_postal_code">
 
                 <com.google.android.material.textfield.TextInputEditText
                     android:id="@+id/postal_code_input"
@@ -74,7 +74,7 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:hint="Woonplaats">
+                android:hint="@string/profile_hint_municipality">
 
                 <com.google.android.material.textfield.TextInputEditText
                     android:id="@+id/municipality_input"
@@ -92,7 +92,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
-            android:hint="Telefoonnummer of GSM">
+            android:hint="@string/profile_hint_phone">
 
             <com.google.android.material.textfield.TextInputEditText
                 android:id="@+id/phone_input"
@@ -109,7 +109,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
-            android:hint="E-mailadres">
+            android:hint="@string/profile_hint_email">
 
             <com.google.android.material.textfield.TextInputEditText
                 android:id="@+id/email_input"
@@ -124,7 +124,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="18dp"
-            android:text="Vertrekplaats"
+            android:text="@string/profile_departure_title"
             android:textColor="@color/vt5_glass_title_text"
             android:textSize="16sp"
             android:textStyle="bold" />
@@ -134,7 +134,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
-            android:text="Je adres wordt eenmalig naar OpenStreetMap/Nominatim gestuurd om coördinaten te bepalen."
+            android:text="@string/profile_home_location_intro"
             android:textColor="@color/vt5_glass_subtitle_text"
             android:textSize="12sp" />
 
@@ -144,13 +144,13 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
-            android:text="Woonadres opslaan als Thuis" />
+            android:text="@string/profile_home_save_button" />
 
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="18dp"
-            android:text="Toegewezen UTM-hokken (1 x 1 km)"
+            android:text="@string/profile_utm_title"
             android:textColor="@color/vt5_glass_title_text"
             android:textSize="16sp"
             android:textStyle="bold" />
@@ -159,7 +159,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
-            android:text="Voer een hokcode in zoals op de kaart (bv. DS9876). Tik op de hokken om ze voor deze route aan of uit te zetten. Zonder zone gebruikt Athena 31U."
+            android:text="@string/profile_utm_description"
             android:textColor="@color/vt5_glass_subtitle_text"
             android:textSize="12sp" />
 
@@ -169,7 +169,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
-            android:hint="UTM-hokcode">
+            android:hint="@string/profile_utm_hint">
 
             <com.google.android.material.textfield.TextInputEditText
                 android:id="@+id/assigned_block_input"
@@ -186,7 +186,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
-            android:text="Hok toevoegen" />
+            android:text="@string/profile_utm_add_button" />
 
         <com.google.android.material.chip.ChipGroup
             android:id="@+id/assigned_blocks_list"
@@ -211,7 +211,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
-            android:text="Genereer beste route" />
+            android:text="@string/profile_route_generate_button" />
 
         <TextView
             android:id="@+id/route_generation_status"

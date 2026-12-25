@@ -22,7 +22,7 @@ internal object ObservationEditorDialog {
         context: Context,
         observation: ObservationEntity,
         onSave: (ObservationEntity, (Result<Unit>) -> Unit) -> Unit,
-        title: String = "Waarneming bewerken",
+        title: String = context.getString(R.string.obs_editor_default_title),
         onPickLocation: (() -> Unit)? = null,
         fetchWeatherAutomatically: Boolean = false,
         allowRoundSelection: Boolean = false
@@ -42,15 +42,15 @@ internal object ObservationEditorDialog {
                 )
             }.also(content::addView)
 
-        val code = field("Waarnemingscode", observation.observationCode)
+        val code = field(context.getString(R.string.obs_editor_code_hint), observation.observationCode)
         val roundGroup = if (allowRoundSelection) {
-            content.addView(TextView(context).apply { text = "Ronde van dit UTM-hok" })
+            content.addView(TextView(context).apply { text = context.getString(R.string.obs_editor_round_label) })
             RadioGroup(context).apply {
                 orientation = RadioGroup.HORIZONTAL
                 val buttons = (1..3).map { round ->
                     RadioButton(context).apply {
                         id = ViewGroup.generateViewId()
-                        text = "Ronde $round"
+                        text = context.getString(R.string.round_number_format, round)
                         tag = round
                     }.also(::addView)
                 }
@@ -59,62 +59,62 @@ internal object ObservationEditorDialog {
                 .also(content::addView)
         } else {
             content.addView(TextView(context).apply {
-                text = "Ronde ${observation.roundNumber}"
+                text = context.getString(R.string.round_number_format, observation.roundNumber)
             })
             null
         }
         val time = field(
-            "Tijdstip (uu:mm)",
+            context.getString(R.string.obs_editor_time_hint),
             observation.observationTime,
             InputType.TYPE_CLASS_DATETIME or InputType.TYPE_DATETIME_VARIATION_TIME
         )
-        val species = field("Soort", observation.species)
-        val direction = field("Richting en afstand", observation.directionAndDistance)
-        val notes = field("Opmerkingen", observation.notes, InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE)
-        val temperature = field("Temperatuur (°C)", observation.temperatureC)
-        val precipitation = field("Neerslag", observation.precipitation)
-        val cloudCover = field("Bewolking", observation.cloudCover)
-        val moonPhase = field("Maan", observation.moonPhase)
-        val wind = field("Wind", observation.wind)
-        content.addView(TextView(context).apply { text = "Weersomstandigheden (YR.no; controleer en pas aan)" })
+        val species = field(context.getString(R.string.obs_editor_species_hint), observation.species)
+        val direction = field(context.getString(R.string.obs_editor_direction_hint), observation.directionAndDistance)
+        val notes = field(context.getString(R.string.obs_editor_notes_hint), observation.notes, InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE)
+        val temperature = field(context.getString(R.string.obs_editor_temp_hint), observation.temperatureC)
+        val precipitation = field(context.getString(R.string.obs_editor_precip_hint), observation.precipitation)
+        val cloudCover = field(context.getString(R.string.obs_editor_cloud_hint), observation.cloudCover)
+        val moonPhase = field(context.getString(R.string.obs_editor_moon_hint), observation.moonPhase)
+        val wind = field(context.getString(R.string.obs_editor_wind_hint), observation.wind)
+        content.addView(TextView(context).apply { text = context.getString(R.string.obs_editor_weather_header) })
         val weatherStatus = TextView(context).apply {
             text = ""
             content.addView(this)
         }
         val pickLocationButton = onPickLocation?.let {
             Button(context).apply {
-                text = "Waarnemingslocatie op kaart kiezen"
+                text = context.getString(R.string.obs_editor_pick_location)
             }.also(content::addView)
         }
         val hasCoordinates = CheckBox(context).apply {
-            text = "Kaartlocatie aanwezig"
+            text = context.getString(R.string.obs_editor_has_coordinates)
             isChecked = observation.hasCoordinates
         }
         content.addView(hasCoordinates)
         val coordinateInputType = InputType.TYPE_CLASS_NUMBER or
             InputType.TYPE_NUMBER_FLAG_DECIMAL or InputType.TYPE_NUMBER_FLAG_SIGNED
         val latitude = field(
-            "Breedtegraad",
+            context.getString(R.string.obs_editor_latitude_hint),
             observation.latitude.takeIf { observation.hasCoordinates }?.toString().orEmpty(),
             coordinateInputType
         )
         val longitude = field(
-            "Lengtegraad",
+            context.getString(R.string.obs_editor_longitude_hint),
             observation.longitude.takeIf { observation.hasCoordinates }?.toString().orEmpty(),
             coordinateInputType
         )
         val typeGroup = RadioGroup(context).apply { orientation = RadioGroup.HORIZONTAL }
         val typeButtons = mapOf(
-            "Roepend" to RadioButton(context).apply { id = ViewGroup.generateViewId(); text = "Roepend" },
-            "Zicht" to RadioButton(context).apply { id = ViewGroup.generateViewId(); text = "Zicht" },
-            "Beide" to RadioButton(context).apply { id = ViewGroup.generateViewId(); text = "Beide" }
+            "Roepend" to RadioButton(context).apply { id = ViewGroup.generateViewId(); text = context.getString(R.string.observation_type_call) },
+            "Zicht" to RadioButton(context).apply { id = ViewGroup.generateViewId(); text = context.getString(R.string.observation_type_sight) },
+            "Beide" to RadioButton(context).apply { id = ViewGroup.generateViewId(); text = context.getString(R.string.observation_type_both) }
         )
         typeButtons.values.forEach(typeGroup::addView)
         typeGroup.check(typeButtons[observation.observationType]?.id ?: typeButtons.getValue("Roepend").id)
-        content.addView(TextView(context).apply { text = "Type waarneming" })
+        content.addView(TextView(context).apply { text = context.getString(R.string.observation_type_title) })
         content.addView(typeGroup)
         val simultaneous = CheckBox(context).apply {
-            text = "Simultaan"
+            text = context.getString(R.string.observation_simultaneous_short)
             isChecked = observation.simultaneous
         }
         content.addView(simultaneous)
@@ -123,8 +123,8 @@ internal object ObservationEditorDialog {
         val dialog = AlertDialog.Builder(context)
             .setTitle(title)
             .setView(ScrollView(context).apply { addView(content) })
-            .setNegativeButton("Annuleren", null)
-            .setPositiveButton("Opslaan", null)
+            .setNegativeButton(R.string.action_cancel, null)
+            .setPositiveButton(R.string.action_save, null)
             .create()
         var saveProgress: AlertDialog? = null
         var weatherProgress: AlertDialog? = null
@@ -135,7 +135,7 @@ internal object ObservationEditorDialog {
         fun applyFieldsToObservation(): Boolean {
             val enteredTime = time.text.toString().trim()
             if (!Regex("(?:[01]\\d|2[0-3]):[0-5]\\d").matches(enteredTime)) {
-                time.error = "Gebruik uu:mm"
+                time.error = context.getString(R.string.time_format_error)
                 return false
             }
             val enteredLatitude = if (hasCoordinates.isChecked) {
@@ -157,7 +157,7 @@ internal object ObservationEditorDialog {
                 null
             }
             if (hasCoordinates.isChecked && cell == null) {
-                latitude.error = "Voer geldige breedte- en lengtegraad in"
+                latitude.error = context.getString(R.string.obs_editor_invalid_coordinates)
                 longitude.error = " "
                 return false
             }
@@ -217,8 +217,8 @@ internal object ObservationEditorDialog {
                 if (!applyFieldsToObservation()) return@setOnClickListener
                 val saveButton = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
                 saveButton.isEnabled = false
-                saveStatus.text = "Waarneming opslaan…"
-                saveProgress = ProgressDialogHelper.show(context, "Waarneming opslaan…")
+                saveStatus.text = context.getString(R.string.observation_saving_progress)
+                saveProgress = ProgressDialogHelper.show(context, context.getString(R.string.observation_saving_progress))
                 onSave(observation) { result ->
                     if (!dialog.isShowing) {
                         saveProgress?.dismiss()
@@ -235,7 +235,7 @@ internal object ObservationEditorDialog {
                             saveButton.isEnabled = true
                             saveStatus.text = error.message
                                 ?.takeIf(String::isNotBlank)
-                                ?: "Opslaan mislukt. Controleer de gegevens en probeer opnieuw."
+                                ?: context.getString(R.string.obs_editor_save_failed)
                             Toast.makeText(context, saveStatus.text, Toast.LENGTH_LONG).show()
                         }
                     )
@@ -244,8 +244,8 @@ internal object ObservationEditorDialog {
         }
         dialog.show()
         if (fetchWeatherAutomatically && observation.hasObserverCoordinates) {
-            weatherStatus.text = "Weer ophalen bij YR.no…"
-            weatherProgress = ProgressDialogHelper.show(context, "Weer ophalen bij YR.no…")
+            weatherStatus.text = context.getString(R.string.weather_fetching_progress)
+            weatherProgress = ProgressDialogHelper.show(context, context.getString(R.string.weather_fetching_progress))
             WeatherService.fetch(observation.observerLatitude, observation.observerLongitude) { result ->
                 weatherProgress?.dismiss()
                 weatherProgress = null
@@ -257,11 +257,11 @@ internal object ObservationEditorDialog {
                         if (cloudCover.text.isNullOrBlank()) cloudCover.setText(weather.cloudCover)
                         if (moonPhase.text.isNullOrBlank()) moonPhase.setText(weather.moonPhase)
                         if (wind.text.isNullOrBlank()) wind.setText(weather.wind)
-                        weatherStatus.text = "Weer ingevuld via YR.no; controleer de waarden."
+                        weatherStatus.text = context.getString(R.string.obs_editor_weather_filled)
                     },
                     onFailure = { error ->
                         android.util.Log.e("ObservationEditorDialog", "YR.no weersgegevens ophalen mislukt", error)
-                        weatherStatus.text = "Weer niet opgehaald; vul dit handmatig in."
+                        weatherStatus.text = context.getString(R.string.obs_editor_weather_failed)
                     }
                 )
             }

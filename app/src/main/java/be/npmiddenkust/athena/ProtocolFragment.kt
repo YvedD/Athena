@@ -43,7 +43,7 @@ class ProtocolFragment : Fragment() {
         stationLatitude = requireArguments().getDouble(ARG_LATITUDE)
         stationLongitude = requireArguments().getDouble(ARG_LONGITUDE)
         stationUtmCode = requireArguments().getString(ARG_UTM_CODE).orEmpty()
-        binding.tvStationLabel.text = "Afspeelpunt · UTM $stationUtmCode"
+        binding.tvStationLabel.text = getString(R.string.protocol_station_utm_format, stationUtmCode)
         binding.btnPrimaryAction.setOnClickListener { startProtocol() }
         binding.btnAlreadyCalling.setOnClickListener { requestObservation(skippedPlayback = true) }
         binding.btnStopReaction.setOnClickListener { requestObservation(skippedPlayback = false) }
@@ -71,11 +71,11 @@ class ProtocolFragment : Fragment() {
         requireActivity().window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         binding.btnPrimaryAction.isEnabled = false
         binding.btnAlreadyCalling.isEnabled = true
-        binding.tvStartTime.text = "Starttijd protocol: ${formatTime(protocolStartedAtMillis)}"
+        binding.tvStartTime.text = getString(R.string.protocol_start_time_format, formatTime(protocolStartedAtMillis))
         startTimedPhase(
             seconds = ACCLIMATIZATION_SECONDS,
-            title = "Acclimatiseren",
-            detail = "Luister één minuut naar reeds roepende Steenuilen"
+            title = getString(R.string.protocol_phase_acclimatize_title),
+            detail = getString(R.string.protocol_phase_acclimatize_detail)
         ) { startPlaybackSession(1) }
     }
 
@@ -90,7 +90,7 @@ class ProtocolFragment : Fragment() {
             stopProtocolUi()
             android.widget.Toast.makeText(
                 requireContext(),
-                "Het Steenuil-geluidsfragment kon niet worden afgespeeld",
+                getString(R.string.protocol_audio_play_failed),
                 android.widget.Toast.LENGTH_LONG
             ).show()
             return
@@ -101,7 +101,7 @@ class ProtocolFragment : Fragment() {
             stopProtocolUi()
             android.widget.Toast.makeText(
                 requireContext(),
-                "De duur van het geluidsfragment kon niet worden bepaald",
+                getString(R.string.protocol_audio_duration_failed),
                 android.widget.Toast.LENGTH_LONG
             ).show()
             return
@@ -123,7 +123,7 @@ class ProtocolFragment : Fragment() {
                 if (isAdded) {
                     android.widget.Toast.makeText(
                         requireContext(),
-                        "Afspelen van het protocolgeluid is mislukt",
+                        getString(R.string.protocol_audio_playback_error),
                         android.widget.Toast.LENGTH_LONG
                     ).show()
                 }
@@ -138,26 +138,30 @@ class ProtocolFragment : Fragment() {
             stopProtocolUi()
             android.widget.Toast.makeText(
                 requireContext(),
-                "Het Steenuil-geluidsfragment kon niet worden afgespeeld",
+                getString(R.string.protocol_audio_play_failed),
                 android.widget.Toast.LENGTH_LONG
             ).show()
             return
         }
 
         binding.btnStopReaction.isEnabled = true
-        binding.tvStartTime.text =
-            "Starttijd sessie $session: ${formatTime(System.currentTimeMillis())} · clip ${clipDuration / 1000}s"
+        binding.tvStartTime.text = getString(
+            R.string.protocol_session_start_time_format,
+            session,
+            formatTime(System.currentTimeMillis()),
+            clipDuration / 1000
+        )
         startTimedPhase(
             seconds = PLAYBACK_SECONDS,
-            title = "Geluidsessie $session/3",
-            detail = "Fragment wordt herhaald tot de sessie 60 seconden bereikt"
+            title = getString(R.string.protocol_session_title_format, session),
+            detail = getString(R.string.protocol_session_detail)
         ) {
             stopPlayback()
             if (session < SESSION_COUNT) {
                 startTimedPhase(
                     seconds = INTERVAL_SECONDS,
-                    title = "Tussenpauze",
-                    detail = "Stilte vóór geluidsessie ${session + 1}"
+                    title = getString(R.string.protocol_interval_title),
+                    detail = getString(R.string.protocol_interval_detail_format, session + 1)
                 ) { startPlaybackSession(session + 1) }
             } else {
                 startPostListening()
@@ -182,7 +186,7 @@ class ProtocolFragment : Fragment() {
             }
 
             override fun onFinish() {
-                binding.tvTimer.text = "00:00"
+                binding.tvTimer.setText(R.string.protocol_timer_zero)
                 onPhaseFinished()
             }
         }.start()
@@ -193,13 +197,13 @@ class ProtocolFragment : Fragment() {
         binding.btnPostListen.visibility = View.GONE
         startTimedPhase(
             seconds = POST_LISTEN_SECONDS,
-            title = "Naluisteren",
-            detail = "Registreer bijkomende waarnemingen gedurende vijf minuten"
+            title = getString(R.string.protocol_post_listen_title),
+            detail = getString(R.string.protocol_post_listen_detail)
         ) {
             stopProtocolUi()
-            binding.tvStepTitle.text = "Protocol voltooid"
-            binding.tvCycleInfo.text = "Alle protocolfasen zijn afgerond"
-            binding.tvTimer.text = "00:00"
+            binding.tvStepTitle.setText(R.string.protocol_completed_title)
+            binding.tvCycleInfo.setText(R.string.protocol_completed_detail)
+            binding.tvTimer.setText(R.string.protocol_timer_zero)
         }
     }
 
@@ -259,8 +263,8 @@ class ProtocolFragment : Fragment() {
     override fun onStop() {
         if (isRunning) {
             stopProtocolUi()
-            _binding?.tvStepTitle?.text = "Protocol onderbroken"
-            _binding?.tvCycleInfo?.text = "Tik op Start volledig protocol om opnieuw te beginnen"
+            _binding?.tvStepTitle?.setText(R.string.protocol_interrupted_title)
+            _binding?.tvCycleInfo?.setText(R.string.protocol_interrupted_detail)
         }
         super.onStop()
     }

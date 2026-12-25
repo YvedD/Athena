@@ -40,14 +40,14 @@
                     style="@style/Widget.VT5.SectionHeader"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Standplaats · Punt 1 / 16" />
+                    android:text="@string/protocol_station_default" />
 
                 <TextView
                     android:id="@+id/tv_step_title"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
-                    android:text="Stap 1: 1 min acclimatiseren"
+                    android:text="@string/protocol_step_acclimatize_default"
                     android:textColor="@color/vt5_glass_title_text"
                     android:textSize="20sp"
                     android:textStyle="bold" />
@@ -67,7 +67,7 @@
                     android:fontFamily="monospace"
                     android:gravity="center"
                     android:padding="12dp"
-                    android:text="01:00"
+                    android:text="@string/protocol_timer_one_minute"
                     android:textColor="@color/vt5_glass_cyan_bright"
                     android:textSize="48sp"
                     android:textStyle="bold" />
@@ -77,7 +77,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
-                    android:text="Standaardgeluid: 0 / 3 herhalingen (1m geluid · 1m stilte)"
+                    android:text="@string/protocol_cycle_default"
                     android:textColor="@color/vt5_glass_subtitle_text"
                     android:textSize="13sp" />
             </LinearLayout>
@@ -90,8 +90,8 @@
         android:layout_width="0dp"
         android:layout_height="56dp"
         android:backgroundTint="#B71C1C"
-        android:contentDescription="Noodstop: stop het geluid onmiddellijk als je een Steenuil hoort"
-        android:text="NOODSTOP — ik hoor een Steenuil"
+        android:contentDescription="@string/protocol_emergency_stop_desc"
+        android:text="@string/protocol_emergency_stop"
         android:textColor="@android:color/white"
         android:textSize="16sp"
         app:layout_constraintEnd_toEndOf="parent"
@@ -104,7 +104,7 @@
         android:layout_width="0dp"
         android:layout_height="56dp"
         android:layout_marginTop="16dp"
-        android:text="Start volledig protocol"
+        android:text="@string/protocol_start_full"
         android:textSize="16sp"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
@@ -116,7 +116,7 @@
         android:layout_width="0dp"
         android:layout_height="52dp"
         android:layout_marginTop="10dp"
-        android:text="Reeds roepend — waarneming registreren"
+        android:text="@string/protocol_already_calling"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="@id/btn_primary_action" />
@@ -127,7 +127,7 @@
         android:layout_width="0dp"
         android:layout_height="52dp"
         android:layout_marginTop="10dp"
-        android:text="Start 5 min naluisteren"
+        android:text="@string/protocol_start_post_listen"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="@id/btn_already_calling" />
@@ -137,7 +137,7 @@
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_marginTop="16dp"
-        android:text="Starttijd geluid: nog niet gestart"
+        android:text="@string/protocol_start_time_not_started"
         android:textColor="@color/vt5_glass_subtitle_text"
         android:textSize="13sp"
         app:layout_constraintEnd_toEndOf="parent"

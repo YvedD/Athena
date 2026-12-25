@@ -1,0 +1,14 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="32dp"
+    android:height="32dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Wit ruitvormig verkeersbord -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M10.8,1.5 A1.7,1.7 0 0,1 13.2,1.5 L22.5,10.8 A1.7,1.7 0 0,1 22.5,13.2 L13.2,22.5 A1.7,1.7 0 0,1 10.8,22.5 L1.5,13.2 A1.7,1.7 0 0,1 1.5,10.8 Z" />
+    <!-- Groene richtingspijl -->
+    <path
+        android:fillColor="#FF1E8E3E"
+        android:pathData="M7.7,16.5 L7.7,11.0 A1.5,1.5 0 0,1 9.2,9.5 L13.7,9.5 L13.7,6.75 L18.2,10.75 L13.7,14.75 L13.7,12.0 L10.2,12.0 L10.2,16.5 Z" />
+</vector>

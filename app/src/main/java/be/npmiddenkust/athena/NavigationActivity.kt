@@ -73,8 +73,8 @@ class NavigationActivity : AppCompatActivity(), LocationListener {
             if (granted) {
                 startLocationUpdates()
             } else {
-                binding.navigationInstruction.text = "Locatietoestemming is nodig voor navigatie."
-                binding.navigationStatus.text = "Sta locatie toe en start de navigatie opnieuw."
+                binding.navigationInstruction.setText(R.string.nav_permission_needed)
+                binding.navigationStatus.setText(R.string.nav_permission_retry)
             }
         }
 
@@ -104,7 +104,7 @@ class NavigationActivity : AppCompatActivity(), LocationListener {
                     0
                 )
             ) {
-                Toast.makeText(this, "De navigatiepunten zijn ongeldig.", Toast.LENGTH_LONG).show()
+                Toast.makeText(this, getString(R.string.nav_invalid_points), Toast.LENGTH_LONG).show()
                 finish()
                 return
             }
@@ -126,7 +126,7 @@ class NavigationActivity : AppCompatActivity(), LocationListener {
                     ) {
                         Toast.makeText(
                             this@NavigationActivity,
-                            "Er is geen volgende standplaats beschikbaar. Bereken eerst een route en rond een protocol af.",
+                            getString(R.string.nav_no_next_station),
                             Toast.LENGTH_LONG
                         ).show()
                         finish()
@@ -135,7 +135,7 @@ class NavigationActivity : AppCompatActivity(), LocationListener {
                     Log.e(TAG, "Opgeslagen navigatieroute laden mislukt", error)
                     Toast.makeText(
                         this@NavigationActivity,
-                        error.message ?: "De opgeslagen navigatieroute kon niet worden geladen.",
+                        error.message ?: getString(R.string.nav_load_failed),
                         Toast.LENGTH_LONG
                     ).show()
                     finish()
@@ -159,13 +159,11 @@ class NavigationActivity : AppCompatActivity(), LocationListener {
                     true
                 }
                 if (!speechReady) {
-                    binding.navigationStatus.text =
-                        "Nederlandse spraak ontbreekt op dit toestel; tekstnavigatie blijft actief."
+                    binding.navigationStatus.setText(R.string.nav_tts_dutch_missing)
                 }
             } else {
                 Log.e(TAG, "Tekst-naar-spraak kon niet worden gestart (status $status)")
-                binding.navigationStatus.text =
-                    "Spraak niet beschikbaar; tekstnavigatie blijft actief."
+                binding.navigationStatus.setText(R.string.nav_tts_unavailable)
             }
         }
         window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -198,7 +196,7 @@ class NavigationActivity : AppCompatActivity(), LocationListener {
             NavigationTarget(GeoPoint(latitudes[index], longitudes[index]), labels[index])
         }
         currentTargetIndex = nextTargetIndex
-        binding.navigationMode.text = "${routeMode.label} · navigatie naar standplaatsen"
+        binding.navigationMode.text = getString(R.string.nav_mode_header_format, routeMode.label)
         binding.navigationMap.apply {
             setTileSource(AthenaMapTileSources.openTopoMap)
             setMultiTouchControls(true)
@@ -248,11 +246,11 @@ class NavigationActivity : AppCompatActivity(), LocationListener {
         }
         hasLocationUpdates = requested
         if (!requested) {
-            binding.navigationInstruction.text = "Geen locatiebron beschikbaar."
-            binding.navigationStatus.text = "Schakel GPS of locatiediensten in."
+            binding.navigationInstruction.setText(R.string.nav_no_location_source)
+            binding.navigationStatus.setText(R.string.nav_enable_gps)
         } else {
-            binding.navigationInstruction.text = "Wachten op GPS-locatie…"
-            binding.navigationStatus.text = "Route naar de volgende standplaats wordt voorbereid."
+            binding.navigationInstruction.setText(R.string.nav_waiting_gps)
+            binding.navigationStatus.setText(R.string.nav_preparing_route)
         }
     }
 
@@ -281,8 +279,11 @@ class NavigationActivity : AppCompatActivity(), LocationListener {
             if (!isLoadingLeg && System.currentTimeMillis() >= nextRetryAtMillis) {
                 requestLeg(point, currentTargetIndex)
             }
-            binding.navigationNextStation.text =
-                "Volgende bestemming: ${target.label} · ${formatDistance(distanceToTarget)}"
+            binding.navigationNextStation.text = getString(
+                R.string.nav_next_destination_distance_format,
+                target.label,
+                formatDistance(distanceToTarget)
+            )
             return
         }
 
@@ -294,7 +295,7 @@ class NavigationActivity : AppCompatActivity(), LocationListener {
             lastRerouteAtMillis = System.currentTimeMillis()
             activeLeg = null
             requestLeg(point, currentTargetIndex)
-            binding.navigationStatus.text = "Van de route afgeweken · route wordt bijgewerkt…"
+            binding.navigationStatus.setText(R.string.nav_off_route)
             return
         }
         updateGuidance(leg, progress.distanceAlongMeters, target)
@@ -335,47 +336,78 @@ class NavigationActivity : AppCompatActivity(), LocationListener {
                 progressMeters
             ).coerceAtLeast(0.0)
         val instructionText = when {
-            instruction.text == "Aangekomen" -> "Volg de route naar de standplaats"
-            instruction.isContinuous && metersToManeuver > 25.0 ->
-                "Binnen ${formatDistance(metersToManeuver)} " +
-                    "${instruction.text.replaceFirstChar { it.lowercase(Locale.getDefault()) }} " +
-                    "gedurende ${formatDistance(instruction.segmentDistanceMeters)}"
-            instruction.isContinuous ->
-                "${instruction.text} gedurende ${formatDistance(metersRemainingInSegment)}"
-            metersToManeuver <= 0.0 ->
-                "Nu ${instruction.text.lowercase(Locale.getDefault())}"
-            else -> "Binnen ${formatDistance(metersToManeuver)} " +
+            instruction.text == "Aangekomen" -> getString(R.string.nav_follow_route)
+            instruction.isContinuous && metersToManeuver > 25.0 -> getString(
+                R.string.nav_in_distance_for_format,
+                formatDistance(metersToManeuver),
+                instruction.text.replaceFirstChar { it.lowercase(Locale.getDefault()) },
+                formatDistance(instruction.segmentDistanceMeters)
+            )
+            instruction.isContinuous -> getString(
+                R.string.nav_continue_for_format,
+                instruction.text,
+                formatDistance(metersRemainingInSegment)
+            )
+            metersToManeuver <= 0.0 -> getString(
+                R.string.nav_now_instruction_format,
+                instruction.text.lowercase(Locale.getDefault())
+            )
+            else -> getString(
+                R.string.nav_in_distance_format,
+                formatDistance(metersToManeuver),
                 instruction.text.replaceFirstChar { it.lowercase(Locale.getDefault()) }
+            )
         }
         binding.navigationInstruction.text = instructionText
-        val targetType = if (target.label == "Thuis") "Terug naar" else "Volgende standplaats:"
-        binding.navigationNextStation.text =
-            "$targetType ${target.label} · " +
-                formatDistance((leg.distanceMeters - progressMeters).coerceAtLeast(0.0))
-        binding.navigationStatus.text =
-            "Rijrichting ${routeMode.label.lowercase(Locale.getDefault())} · " +
-                "GPS op ${formatDistance(progressMeters)} van deze etappe"
+        val targetType = if (target.label == getString(R.string.home_label)) {
+            getString(R.string.nav_back_to)
+        } else {
+            getString(R.string.nav_next_station_prefix)
+        }
+        binding.navigationNextStation.text = getString(
+            R.string.nav_next_target_distance_format,
+            targetType,
+            target.label,
+            formatDistance((leg.distanceMeters - progressMeters).coerceAtLeast(0.0))
+        )
+        binding.navigationStatus.text = getString(
+            R.string.nav_status_heading_format,
+            routeMode.label.lowercase(Locale.getDefault()),
+            formatDistance(progressMeters)
+        )
 
         if (nextInstructionIndex != lastSpokenInstructionIndex) {
             when {
                 instruction.isContinuous && metersToManeuver > 180.0 -> Unit
                 instruction.isContinuous -> {
                     val speech = if (metersToManeuver > 25.0) {
-                        "Binnen ${formatDistanceForSpeech(metersToManeuver)}, " +
-                            "${instruction.text} gedurende " +
+                        getString(
+                            R.string.nav_speech_in_for_format,
+                            formatDistanceForSpeech(metersToManeuver),
+                            instruction.text,
                             formatDistanceForSpeech(instruction.segmentDistanceMeters)
+                        )
                     } else {
-                        "${instruction.text} gedurende " +
+                        getString(
+                            R.string.nav_speech_for_format,
+                            instruction.text,
                             formatDistanceForSpeech(metersRemainingInSegment)
+                        )
                     }
                     speak(speech)
                     lastSpokenInstructionIndex = nextInstructionIndex
                 }
                 metersToManeuver in 0.0..180.0 -> {
                     if (metersToManeuver <= 10.0) {
-                        speak("${instruction.text} nu")
+                        speak(getString(R.string.nav_speech_now_format, instruction.text))
                     } else {
-                        speak("Binnen ${formatDistanceForSpeech(metersToManeuver)}, ${instruction.text}")
+                        speak(
+                            getString(
+                                R.string.nav_speech_in_format,
+                                formatDistanceForSpeech(metersToManeuver),
+                                instruction.text
+                            )
+                        )
                     }
                     lastSpokenInstructionIndex = nextInstructionIndex
                 }
@@ -389,8 +421,12 @@ class NavigationActivity : AppCompatActivity(), LocationListener {
 
     private fun arriveAtTarget(location: GeoPoint) {
         val arrived = targets[currentTargetIndex]
-        val isHome = arrived.label == "Thuis"
-        speak(if (isHome) "Terug bij Thuis. De route is voltooid." else "Standplaats bereikt.")
+        val isHome = arrived.label == getString(R.string.home_label)
+        speak(
+            getString(
+                if (isHome) R.string.nav_speech_arrived_home else R.string.nav_speech_arrived_station
+            )
+        )
         currentTargetIndex++
         persistNavigationProgress()
         activeLeg = null
@@ -400,9 +436,9 @@ class NavigationActivity : AppCompatActivity(), LocationListener {
         routeOverlay = null
 
         if (currentTargetIndex >= targets.size) {
-            binding.navigationInstruction.text = "Navigatie voltooid"
-            binding.navigationNextStation.text = "Je bent terug bij Thuis."
-            binding.navigationStatus.text = "Alle standplaatsen van de route zijn bezocht."
+            binding.navigationInstruction.setText(R.string.nav_completed_title)
+            binding.navigationNextStation.setText(R.string.nav_completed_home)
+            binding.navigationStatus.setText(R.string.nav_completed_status)
             markerOverlay.setTarget(null)
             binding.navigationMap.invalidate()
             return
@@ -410,10 +446,9 @@ class NavigationActivity : AppCompatActivity(), LocationListener {
 
         val nextTarget = targets[currentTargetIndex]
         markerOverlay.setTarget(nextTarget.point)
-        binding.navigationInstruction.text = "Standplaats bereikt"
-        binding.navigationNextStation.text =
-            "Volgende bestemming: ${nextTarget.label}"
-        binding.navigationStatus.text = "Route naar het volgende punt wordt berekend…"
+        binding.navigationInstruction.setText(R.string.nav_station_reached_title)
+        binding.navigationNextStation.text = getString(R.string.nav_next_destination_format, nextTarget.label)
+        binding.navigationStatus.setText(R.string.nav_calculating_next)
         requestLeg(location, currentTargetIndex)
     }
 
@@ -454,8 +489,8 @@ class NavigationActivity : AppCompatActivity(), LocationListener {
                 routeOverlay = Polyline(binding.navigationMap).apply {
                     setPoints(leg.points)
                     outlinePaint.color =
-                        ContextCompat.getColor(this@NavigationActivity, R.color.vt5_glass_cyan_bright)
-                    outlinePaint.strokeWidth = 6f * resources.displayMetrics.density
+                        ContextCompat.getColor(this@NavigationActivity, R.color.vt5_purple)
+                    outlinePaint.strokeWidth = 3f * resources.displayMetrics.density
                     outlinePaint.strokeCap = Paint.Cap.ROUND
                     outlinePaint.strokeJoin = Paint.Join.ROUND
                 }
@@ -475,9 +510,9 @@ class NavigationActivity : AppCompatActivity(), LocationListener {
                 Log.e(TAG, "Navigatieroute naar ${targets[targetIndex].label} berekenen mislukt", error)
                 if (!isFinishing && !isDestroyed) {
                     nextRetryAtMillis = System.currentTimeMillis() + 15_000L
-                    binding.navigationInstruction.text = "Navigatieroute ophalen mislukt"
+                    binding.navigationInstruction.setText(R.string.nav_leg_failed_title)
                     binding.navigationStatus.text =
-                        error.message ?: "Probeer opnieuw zodra er internetverbinding is."
+                        error.message ?: getString(R.string.nav_leg_failed_retry)
                     Toast.makeText(
                         this@NavigationActivity,
                         binding.navigationStatus.text,

@@ -50,7 +50,7 @@ class ObservationsFragment : Fragment() {
                 android.util.Log.e("ObservationsFragment", "Waarnemingen laden uit Room mislukt", e)
                 SurveyDatabaseProvider.onMain {
                     if (_binding != null) {
-                        showMessage("Waarnemingen konden niet uit de database worden geladen.")
+                        showMessage(getString(R.string.observations_load_failed))
                     }
                 }
             }
@@ -61,7 +61,7 @@ class ObservationsFragment : Fragment() {
         val list = binding.observationsList
         list.removeAllViews()
         if (observations.isEmpty()) {
-            showMessage("Er zijn nog geen opgeslagen waarnemingen.")
+            showMessage(getString(R.string.observations_empty))
             return
         }
         observations.forEach { observation ->
@@ -85,18 +85,28 @@ class ObservationsFragment : Fragment() {
                     SimpleDateFormat("dd/MM/yyyy", Locale.getDefault())
                         .format(Date(observation.observedAtMillis))
                 } else {
-                    "Datum onbekend"
+                    getString(R.string.observations_unknown_date)
                 }
-                append("$date · Ronde ${observation.roundNumber} · ")
-                append("[${observation.observationCode}] ${observation.observationTime} — ")
-                append("${observation.observationType} · ${observation.species}")
-                if (observation.simultaneous) append(" · Simultaan")
+                append(
+                    getString(
+                        R.string.observations_detail_header_format,
+                        date,
+                        observation.roundNumber,
+                        observation.observationCode,
+                        observation.observationTime,
+                        observation.observationType,
+                        observation.species
+                    )
+                )
+                if (observation.simultaneous) append(getString(R.string.observations_simultaneous_suffix))
                 observation.directionAndDistance.takeIf(String::isNotBlank)?.let { append("\n$it") }
                 observation.notes.takeIf(String::isNotBlank)?.let { append("\n$it") }
                 if (observation.hasCoordinates) {
-                    append("\nUTM ${observation.utmCode} · kwadrant ${observation.utmQuadrant}")
+                    append("\n")
+                    append(getString(R.string.observations_utm_quadrant_format, observation.utmCode, observation.utmQuadrant))
                 } else {
-                    append("\nGeen kaartlocatie")
+                    append("\n")
+                    append(getString(R.string.observations_no_location))
                 }
             }
 
@@ -110,11 +120,11 @@ class ObservationsFragment : Fragment() {
                 gravity = android.view.Gravity.END
             }
             actions.addView(Button(requireContext()).apply {
-                text = "Bewerken"
+                setText(R.string.action_edit)
                 setOnClickListener { editObservation(observation) }
             })
             actions.addView(Button(requireContext()).apply {
-                text = "Verwijderen"
+                setText(R.string.action_delete)
                 setOnClickListener { confirmDelete(observation) }
             })
             content.addView(actions)
@@ -157,7 +167,7 @@ class ObservationsFragment : Fragment() {
                                 complete(Result.failure(e))
                                 android.widget.Toast.makeText(
                                     requireContext(),
-                                    "Waarneming kon niet worden bijgewerkt",
+                                    getString(R.string.observation_update_failed),
                                     android.widget.Toast.LENGTH_LONG
                                 ).show()
                                 loadObservations()
@@ -171,13 +181,13 @@ class ObservationsFragment : Fragment() {
 
     private fun confirmDelete(observation: ObservationEntity) {
         AlertDialog.Builder(requireContext())
-            .setTitle("Waarneming verwijderen?")
-            .setMessage("Deze actie verwijdert de waarneming definitief.")
-            .setNegativeButton("Annuleren", null)
-            .setPositiveButton("Verwijderen") { _, _ ->
+            .setTitle(R.string.observation_delete_title)
+            .setMessage(R.string.observation_delete_message)
+            .setNegativeButton(R.string.action_cancel, null)
+            .setPositiveButton(R.string.action_delete) { _, _ ->
                 val progress = ProgressDialogHelper.show(
                     requireContext(),
-                    "Waarneming verwijderen…"
+                    getString(R.string.observation_deleting_progress)
                 )
                 val context = requireContext().applicationContext
                 SurveyDatabaseProvider.executeIo {
@@ -199,7 +209,7 @@ class ObservationsFragment : Fragment() {
                             if (_binding != null && !SurveyDatabaseProvider.isClosing) {
                                 android.widget.Toast.makeText(
                                     requireContext(),
-                                    "Waarneming kon niet worden verwijderd",
+                                    getString(R.string.observation_delete_failed),
                                     android.widget.Toast.LENGTH_LONG
                                 ).show()
                                 loadObservations()

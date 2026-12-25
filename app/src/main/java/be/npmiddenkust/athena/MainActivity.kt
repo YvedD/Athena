@@ -20,10 +20,10 @@ class MainActivity : AppCompatActivity() {
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
             val uri = result.data?.data
             if (uri != null && AthenaStorage.onTreePicked(this, uri)) {
-                Toast.makeText(this, "Documents/Athena is klaar", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, getString(R.string.storage_ready_toast), Toast.LENGTH_SHORT).show()
                 ProjectDataJsonStore.syncAsync(this)
             } else {
-                Toast.makeText(this, "Kies de map Documents (of Athena)", Toast.LENGTH_LONG).show()
+                Toast.makeText(this, getString(R.string.storage_pick_folder_toast), Toast.LENGTH_LONG).show()
                 pickStorage.launch(AthenaStorage.createPickerIntent())
             }
         }
@@ -94,7 +94,7 @@ class MainActivity : AppCompatActivity() {
                     try {
                         pickStorage.launch(AthenaStorage.createPickerIntent())
                     } catch (e: Exception) {
-                        Toast.makeText(this, "Mappenkiezer niet beschikbaar", Toast.LENGTH_LONG).show()
+                        Toast.makeText(this, getString(R.string.storage_picker_unavailable_toast), Toast.LENGTH_LONG).show()
                     }
                 }
             }

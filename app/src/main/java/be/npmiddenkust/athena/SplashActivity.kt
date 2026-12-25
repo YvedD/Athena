@@ -10,9 +10,6 @@ import android.os.Handler
 import android.os.Looper
 import android.widget.ImageView
 import androidx.appcompat.app.AppCompatActivity
-import androidx.lifecycle.lifecycleScope
-import kotlinx.coroutines.launch
-import java.io.IOException
 
 @SuppressLint("CustomSplashScreen")
 class SplashActivity : AppCompatActivity() {
@@ -28,29 +25,12 @@ class SplashActivity : AppCompatActivity() {
     }
 
     private fun openFirstScreen() {
-        lifecycleScope.launch {
-            val destination = try {
-                val profile = UserProfileStore.read(this@SplashActivity)
-                if (UserProfileStore.isComplete(profile) &&
-                    profile.assignedUtmBlocks.isNotEmpty()
-                ) {
-                    MainActivity::class.java
-                } else {
-                    StartActivity::class.java
-                }
-            } catch (error: IOException) {
-                android.util.Log.e("SplashActivity", "Profielstatus kon niet worden geladen", error)
-                StartActivity::class.java
+        startActivity(
+            Intent(this, StartActivity::class.java).apply {
+                putExtra(StartActivity.EXTRA_SHOW_WELCOME_ON_LAUNCH, true)
             }
-            startActivity(
-                Intent(this@SplashActivity, destination).apply {
-                    if (destination == StartActivity::class.java) {
-                        putExtra(StartActivity.EXTRA_OPEN_SETTINGS, true)
-                    }
-                }
-            )
-            finish()
-        }
+        )
+        finish()
     }
 
     override fun onDestroy() {
