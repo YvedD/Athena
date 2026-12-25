@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="start_screen_title">Welkom bij Athena</string>
+    <string name="start_screen_subtitle">Je veldwerk, updates en instellingen op één plek.</string>
+    <string name="profile_settings">Basisgegevens instellen</string>
+    <string name="save_and_continue">Verder naar Athena</string>
+    <string name="exit_app">Afsluiten</string>
+</resources>

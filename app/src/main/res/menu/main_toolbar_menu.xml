@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+    <item
+        android:id="@+id/action_navigation"
+        android:icon="@android:drawable/ic_menu_directions"
+        android:orderInCategory="1"
+        android:title="Navigatie"
+        app:showAsAction="always" />
+    <item
+        android:id="@+id/action_settings"
+        android:icon="@drawable/ic_settings"
+        android:orderInCategory="2"
+        android:title="Instellingen"
+        app:showAsAction="always" />
+    <item
+        android:id="@+id/action_app_update"
+        android:orderInCategory="3"
+        android:title="@string/check_for_updates"
+        app:showAsAction="always" />
+</menu>

@@ -1,25 +1,33 @@
 package be.npmiddenkust.athena
 
+import android.media.AudioAttributes
+import android.media.MediaPlayer
 import android.os.Bundle
 import android.os.CountDownTimer
+import android.os.SystemClock
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import androidx.fragment.app.Fragment
+import androidx.activity.OnBackPressedCallback
 import be.npmiddenkust.athena.databinding.FragmentProtocolBinding
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
 class ProtocolFragment : Fragment() {
-
     private var _binding: FragmentProtocolBinding? = null
-    private val binding get() = _binding!!
-
-    private var timer: CountDownTimer? = null
-    private var playbackCycle: Int = 0
-    private var isPlaybackPhase: Boolean = false
-    private var skippedPlayback: Boolean = false
+    private val binding get() = checkNotNull(_binding)
+    private var phaseTimer: CountDownTimer? = null
+    private var mediaPlayer: MediaPlayer? = null
+    private var phaseEndElapsed = 0L
+    private var protocolStartedAtMillis = 0L
+    private var playbackSession = 0
+    private var isRunning = false
+    private var eventHandled = false
+    private var stationLatitude = 0.0
+    private var stationLongitude = 0.0
+    private var stationUtmCode = ""
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -32,124 +40,266 @@ class ProtocolFragment : Fragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
-
-        binding.btnPrimaryAction.setOnClickListener {
-            skippedPlayback = false
-            playbackCycle = 1
-            isPlaybackPhase = true
-            startCountdown(
-                seconds = 60,
-                stepTitle = "Stap 1: 1 min acclimatiseren",
-                cycleText = "Acclimatisatie actief — luister naar reeds roepende steenuilen",
-                recordStartTime = false
-            )
-        }
-
-        binding.btnAlreadyCalling.setOnClickListener {
-            cancelTimer()
-            skippedPlayback = true
-            playbackCycle = 0
-            isPlaybackPhase = false
-            binding.tvStepTitle.text = "Geluid overgeslagen (reeds roepend)"
-            binding.tvCycleInfo.text = "Ga rechtstreeks naar waarneming registreren of naluisteren"
-            binding.tvTimer.text = "00:00"
-        }
-
-        binding.btnStopReaction.setOnClickListener {
-            cancelTimer()
-            val now = SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date())
-            binding.tvStepTitle.text = "Reactie geregistreerd om $now"
-            binding.tvCycleInfo.text = "Geluid gestopt — noteer letter, richting en simultane roepen"
-        }
-
-        binding.btnPostListen.setOnClickListener {
-            isPlaybackPhase = false
-            startCountdown(
-                seconds = 300,
-                stepTitle = "Stap 8: 5 min naluisteren",
-                cycleText = "Bijkomende waarnemingen registreren",
-                recordStartTime = false
-            )
-        }
-
-        binding.btnPrimaryAction.text = "Start acclimatisatie (1m)"
-        binding.btnPrimaryAction.setOnClickListener {
-            if (playbackCycle == 0 && !isPlaybackPhase && binding.tvStepTitle.text.startsWith("Stap 1")) {
-                startCountdown(
-                    seconds = 60,
-                    stepTitle = "Stap 1: 1 min acclimatiseren",
-                    cycleText = "Acclimatisatie actief — wacht op reeds roepende steenuilen",
-                    recordStartTime = false
-                )
-                binding.btnPrimaryAction.text = "Start standaardgeluid (3× 1m/1m)"
-            } else {
-                startStandardCycle(cycle = 1, playSound = true)
+        stationLatitude = requireArguments().getDouble(ARG_LATITUDE)
+        stationLongitude = requireArguments().getDouble(ARG_LONGITUDE)
+        stationUtmCode = requireArguments().getString(ARG_UTM_CODE).orEmpty()
+        binding.tvStationLabel.text = "Afspeelpunt · UTM $stationUtmCode"
+        binding.btnPrimaryAction.setOnClickListener { startProtocol() }
+        binding.btnAlreadyCalling.setOnClickListener { requestObservation(skippedPlayback = true) }
+        binding.btnStopReaction.setOnClickListener { requestObservation(skippedPlayback = false) }
+        binding.btnPostListen.setOnClickListener { startPostListening() }
+        binding.btnPostListen.visibility = View.GONE
+        requireActivity().onBackPressedDispatcher.addCallback(
+            viewLifecycleOwner,
+            object : OnBackPressedCallback(true) {
+                override fun handleOnBackPressed() {
+                    stopProtocolUi()
+                    (activity as? MainActivity)?.cancelFieldProtocol()
+                }
             }
+        )
+
+        if (requireArguments().getBoolean(ARG_AUTO_START)) {
+            startProtocol()
         }
     }
 
-    private fun startStandardCycle(cycle: Int, playSound: Boolean) {
-        if (cycle > 3) {
-            binding.btnPostListen.performClick()
+    private fun startProtocol() {
+        if (isRunning || eventHandled) return
+        isRunning = true
+        protocolStartedAtMillis = System.currentTimeMillis()
+        requireActivity().window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        binding.btnPrimaryAction.isEnabled = false
+        binding.btnAlreadyCalling.isEnabled = true
+        binding.tvStartTime.text = "Starttijd protocol: ${formatTime(protocolStartedAtMillis)}"
+        startTimedPhase(
+            seconds = ACCLIMATIZATION_SECONDS,
+            title = "Acclimatiseren",
+            detail = "Luister één minuut naar reeds roepende Steenuilen"
+        ) { startPlaybackSession(1) }
+    }
+
+    private fun startPlaybackSession(session: Int) {
+        if (!isAdded || eventHandled) return
+        playbackSession = session
+        val player = try {
+            MediaPlayer.create(requireContext(), R.raw.steenuil)
+                ?: error("Het geluidsfragment kon niet worden geopend")
+        } catch (error: Exception) {
+            android.util.Log.e(TAG, "Geluidsfragment starten mislukt", error)
+            stopProtocolUi()
+            android.widget.Toast.makeText(
+                requireContext(),
+                "Het Steenuil-geluidsfragment kon niet worden afgespeeld",
+                android.widget.Toast.LENGTH_LONG
+            ).show()
             return
         }
-        playbackCycle = cycle
-        isPlaybackPhase = playSound
+        val clipDuration = player.duration
+        if (clipDuration <= 0) {
+            player.release()
+            stopProtocolUi()
+            android.widget.Toast.makeText(
+                requireContext(),
+                "De duur van het geluidsfragment kon niet worden bepaald",
+                android.widget.Toast.LENGTH_LONG
+            ).show()
+            return
+        }
 
-        val label = if (playSound) "geluid" else "stilte"
-        startCountdown(
-            seconds = 60,
-            stepTitle = "Standaardgeluid · Ronde $cycle/3 ($label)",
-            cycleText = "Standaardgeluid: $cycle / 3 herhalingen (1m geluid · 1m stilte)",
-            recordStartTime = cycle == 1 && playSound
+        try {
+            player.setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_MEDIA)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                    .build()
+            )
+            player.isLooping = true
+            player.setOnErrorListener { failedPlayer, what, extra ->
+                android.util.Log.e(TAG, "Audio playback fout ($what/$extra)")
+                failedPlayer.release()
+                if (mediaPlayer === failedPlayer) mediaPlayer = null
+                stopProtocolUi()
+                if (isAdded) {
+                    android.widget.Toast.makeText(
+                        requireContext(),
+                        "Afspelen van het protocolgeluid is mislukt",
+                        android.widget.Toast.LENGTH_LONG
+                    ).show()
+                }
+                true
+            }
+            mediaPlayer = player
+            player.start()
+        } catch (error: Exception) {
+            android.util.Log.e(TAG, "Geluidsfragment starten mislukt", error)
+            player.release()
+            mediaPlayer = null
+            stopProtocolUi()
+            android.widget.Toast.makeText(
+                requireContext(),
+                "Het Steenuil-geluidsfragment kon niet worden afgespeeld",
+                android.widget.Toast.LENGTH_LONG
+            ).show()
+            return
+        }
+
+        binding.btnStopReaction.isEnabled = true
+        binding.tvStartTime.text =
+            "Starttijd sessie $session: ${formatTime(System.currentTimeMillis())} · clip ${clipDuration / 1000}s"
+        startTimedPhase(
+            seconds = PLAYBACK_SECONDS,
+            title = "Geluidsessie $session/3",
+            detail = "Fragment wordt herhaald tot de sessie 60 seconden bereikt"
         ) {
-            if (playSound) {
-                startStandardCycle(cycle = cycle, playSound = false)
+            stopPlayback()
+            if (session < SESSION_COUNT) {
+                startTimedPhase(
+                    seconds = INTERVAL_SECONDS,
+                    title = "Tussenpauze",
+                    detail = "Stilte vóór geluidsessie ${session + 1}"
+                ) { startPlaybackSession(session + 1) }
             } else {
-                startStandardCycle(cycle = cycle + 1, playSound = true)
+                startPostListening()
             }
         }
     }
 
-    private fun startCountdown(
+    private fun startTimedPhase(
         seconds: Int,
-        stepTitle: String,
-        cycleText: String,
-        recordStartTime: Boolean,
-        onFinish: () -> Unit = {}
+        title: String,
+        detail: String,
+        onPhaseFinished: () -> Unit
     ) {
-        cancelTimer()
-        binding.tvStepTitle.text = stepTitle
-        binding.tvCycleInfo.text = cycleText
-
-        if (recordStartTime) {
-            val now = SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date())
-            binding.tvStartTime.text = "Starttijd geluid: $now"
-        }
-
-        timer = object : CountDownTimer(seconds * 1000L, 1000L) {
+        phaseTimer?.cancel()
+        phaseEndElapsed = SystemClock.elapsedRealtime() + seconds * 1_000L
+        binding.tvStepTitle.text = title
+        binding.tvCycleInfo.text = detail
+        updateTimerText(seconds * 1_000L)
+        phaseTimer = object : CountDownTimer(seconds * 1_000L, 200L) {
             override fun onTick(millisUntilFinished: Long) {
-                val totalSec = (millisUntilFinished / 1000L).coerceAtLeast(0L)
-                val min = totalSec / 60L
-                val sec = totalSec % 60L
-                binding.tvTimer.text = String.format(Locale.getDefault(), "%02d:%02d", min, sec)
+                updateTimerText((phaseEndElapsed - SystemClock.elapsedRealtime()).coerceAtLeast(0L))
             }
 
             override fun onFinish() {
                 binding.tvTimer.text = "00:00"
-                onFinish()
+                onPhaseFinished()
             }
         }.start()
     }
 
-    private fun cancelTimer() {
-        timer?.cancel()
-        timer = null
+    private fun startPostListening() {
+        stopPlayback()
+        binding.btnPostListen.visibility = View.GONE
+        startTimedPhase(
+            seconds = POST_LISTEN_SECONDS,
+            title = "Naluisteren",
+            detail = "Registreer bijkomende waarnemingen gedurende vijf minuten"
+        ) {
+            stopProtocolUi()
+            binding.tvStepTitle.text = "Protocol voltooid"
+            binding.tvCycleInfo.text = "Alle protocolfasen zijn afgerond"
+            binding.tvTimer.text = "00:00"
+        }
+    }
+
+    private fun requestObservation(skippedPlayback: Boolean) {
+        if (eventHandled) return
+        eventHandled = true
+        val eventTime = System.currentTimeMillis()
+        stopProtocolUi()
+        val result = Bundle().apply {
+            putDouble(MapFragment.RESULT_STATION_LATITUDE, stationLatitude)
+            putDouble(MapFragment.RESULT_STATION_LONGITUDE, stationLongitude)
+            putString(MapFragment.RESULT_STATION_UTM, stationUtmCode)
+            putLong(MapFragment.RESULT_PROTOCOL_STARTED_AT, protocolStartedAtMillis.takeIf { it > 0 } ?: eventTime)
+            putLong(MapFragment.RESULT_OBSERVED_AT, eventTime)
+            putBoolean(MapFragment.RESULT_PLAYBACK_SKIPPED, skippedPlayback)
+        }
+        (activity as? MainActivity)?.completeProtocolObservation(result)
+    }
+
+    private fun stopProtocolUi() {
+        phaseTimer?.cancel()
+        phaseTimer = null
+        stopPlayback()
+        isRunning = false
+        if (isAdded) {
+            requireActivity().window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            _binding?.btnPrimaryAction?.isEnabled = true
+        }
+    }
+
+    private fun stopPlayback() {
+        mediaPlayer?.let { player ->
+            mediaPlayer = null
+            try {
+                if (player.isPlaying) player.stop()
+            } catch (error: IllegalStateException) {
+                android.util.Log.w(TAG, "Audio stopte al voordat de stop werd verwerkt", error)
+            } finally {
+                player.release()
+            }
+        }
+    }
+
+    private fun updateTimerText(millis: Long) {
+        val totalSeconds = (millis / 1_000L).coerceAtLeast(0L)
+        binding.tvTimer.text = String.format(
+            Locale.getDefault(),
+            "%02d:%02d",
+            totalSeconds / 60L,
+            totalSeconds % 60L
+        )
+    }
+
+    private fun formatTime(timeMillis: Long): String =
+        SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date(timeMillis))
+
+    override fun onStop() {
+        if (isRunning) {
+            stopProtocolUi()
+            _binding?.tvStepTitle?.text = "Protocol onderbroken"
+            _binding?.tvCycleInfo?.text = "Tik op Start volledig protocol om opnieuw te beginnen"
+        }
+        super.onStop()
     }
 
     override fun onDestroyView() {
-        cancelTimer()
+        stopProtocolUi()
         _binding = null
         super.onDestroyView()
+    }
+
+    companion object {
+        private const val TAG = "ProtocolFragment"
+        private const val ACCLIMATIZATION_SECONDS = 60
+        private const val PLAYBACK_SECONDS = 60
+        private const val INTERVAL_SECONDS = 60
+        private const val POST_LISTEN_SECONDS = 300
+        private const val SESSION_COUNT = 3
+        internal const val ESTIMATED_STATION_DURATION_SECONDS =
+            ACCLIMATIZATION_SECONDS +
+                SESSION_COUNT * PLAYBACK_SECONDS +
+                (SESSION_COUNT - 1) * INTERVAL_SECONDS +
+                POST_LISTEN_SECONDS
+        private const val ARG_LATITUDE = "station_latitude"
+        private const val ARG_LONGITUDE = "station_longitude"
+        private const val ARG_UTM_CODE = "station_utm_code"
+        private const val ARG_AUTO_START = "auto_start"
+
+        fun newInstance(
+            latitude: Double,
+            longitude: Double,
+            utmCode: String,
+            autoStart: Boolean = true
+        ) = ProtocolFragment().apply {
+            arguments = Bundle().apply {
+                putDouble(ARG_LATITUDE, latitude)
+                putDouble(ARG_LONGITUDE, longitude)
+                putString(ARG_UTM_CODE, utmCode)
+                putBoolean(ARG_AUTO_START, autoStart)
+            }
+        }
     }
 }

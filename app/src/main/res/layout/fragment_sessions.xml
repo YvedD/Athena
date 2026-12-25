@@ -1,148 +1,50 @@
 <?xml version="1.0" encoding="utf-8"?>
-<ScrollView android:background="#0D1110" android:fillViewport="true" android:layout_height="match_parent" android:layout_width="match_parent" xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto">
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical">
 
-    <LinearLayout android:layout_height="wrap_content" android:layout_width="match_parent" android:orientation="vertical" android:padding="16dp">
+    <com.google.android.material.tabs.TabLayout
+        android:id="@+id/tabs_rounds"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@color/vt5_glass_card_bg"
+        app:tabIndicatorColor="@color/vt5_glass_cyan_bright"
+        app:tabMode="fixed"
+        app:tabSelectedTextColor="@color/vt5_glass_cyan_bright"
+        app:tabTextColor="@color/vt5_glass_subtitle_text" />
 
-        <TextView android:layout_height="wrap_content" android:layout_width="wrap_content" android:text="Telsessie &amp; weersomstandigheden" android:textColor="#E6ECE9" android:textSize="20sp" android:textStyle="bold"/>
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:fillViewport="true">
 
-        <TextView android:layout_height="wrap_content" android:layout_marginTop="4dp" android:layout_width="wrap_content" android:text="Vul de gegevens van deze telronde in." android:textColor="#9FB0A7" android:textSize="13sp"/>
-
-        <TextView android:layout_height="wrap_content" android:layout_marginTop="16dp" android:layout_width="wrap_content" android:text="Telronde" android:textColor="#C2D0C8" android:textSize="14sp" android:textStyle="bold"/>
-
-        <RadioGroup android:id="@+id/rg_round" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:layout_width="match_parent" android:orientation="horizontal">
-
-            <RadioButton android:checked="true" android:id="@+id/rb_round_1" android:layout_height="wrap_content" android:layout_weight="1" android:layout_width="0dp" android:text="Ronde 1" android:textColor="#E6ECE9"/>
-
-            <RadioButton android:id="@+id/rb_round_2" android:layout_height="wrap_content" android:layout_weight="1" android:layout_width="0dp" android:text="Ronde 2" android:textColor="#E6ECE9"/>
-
-            <RadioButton android:id="@+id/rb_round_3" android:layout_height="wrap_content" android:layout_weight="1" android:layout_width="0dp" android:text="Ronde 3" android:textColor="#E6ECE9"/>
-        </RadioGroup>
-
-        <com.google.android.material.textfield.TextInputLayout
-            style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
+        <LinearLayout
+            android:id="@+id/form_container"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:hint="Waarnemer"
-            app:boxStrokeColor="#8FC99E">
+            android:orientation="vertical"
+            android:padding="16dp" />
+    </ScrollView>
 
-            <com.google.android.material.textfield.TextInputEditText
-                android:id="@+id/et_observer"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:inputType="textPersonName"
-                android:textColor="#E6ECE9" />
-        </com.google.android.material.textfield.TextInputLayout>
+    <TextView
+        android:id="@+id/tv_session_status"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:paddingStart="16dp"
+        android:paddingEnd="16dp"
+        android:text="Nog niet opgeslagen."
+        android:textColor="@color/vt5_glass_subtitle_text"
+        android:textSize="13sp" />
 
-        <com.google.android.material.textfield.TextInputLayout
-            style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="10dp"
-            android:hint="Medewaarnemers (optioneel)"
-            app:boxStrokeColor="#8FC99E">
-
-            <com.google.android.material.textfield.TextInputEditText
-                android:id="@+id/et_co_observers"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:inputType="textPersonName"
-                android:textColor="#E6ECE9" />
-        </com.google.android.material.textfield.TextInputLayout>
-
-        <com.google.android.material.textfield.TextInputLayout
-            style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="10dp"
-            android:hint="Teldatum (dd-MM-yyyy)"
-            app:boxStrokeColor="#8FC99E">
-
-            <com.google.android.material.textfield.TextInputEditText
-                android:id="@+id/et_date"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:inputType="date"
-                android:textColor="#E6ECE9" />
-        </com.google.android.material.textfield.TextInputLayout>
-
-        <com.google.android.material.textfield.TextInputLayout
-            style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="10dp"
-            android:hint="UTM-hok / Stafkaartnummer"
-            app:boxStrokeColor="#8FC99E">
-
-            <com.google.android.material.textfield.TextInputEditText
-                android:id="@+id/et_utm_grid"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:inputType="textCapCharacters"
-                android:textColor="#E6ECE9" />
-        </com.google.android.material.textfield.TextInputLayout>
-
-        <TextView android:layout_height="wrap_content" android:layout_marginTop="16dp" android:layout_width="wrap_content" android:text="Weer" android:textColor="#C2D0C8" android:textSize="14sp" android:textStyle="bold"/>
-
-        <com.google.android.material.textfield.TextInputLayout
-            style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:hint="Temperatuur (°C)"
-            app:boxStrokeColor="#8FC99E">
-
-            <com.google.android.material.textfield.TextInputEditText
-                android:id="@+id/et_temperature"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:inputType="numberSigned|numberDecimal"
-                android:textColor="#E6ECE9" />
-        </com.google.android.material.textfield.TextInputLayout>
-
-        <com.google.android.material.textfield.TextInputLayout
-            style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="10dp"
-            android:hint="Wind (bv. 2 Bft ZW)"
-            app:boxStrokeColor="#8FC99E">
-
-            <com.google.android.material.textfield.TextInputEditText
-                android:id="@+id/et_wind"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:inputType="text"
-                android:textColor="#E6ECE9" />
-        </com.google.android.material.textfield.TextInputLayout>
-
-        <com.google.android.material.textfield.TextInputLayout
-            style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="10dp"
-            android:hint="Neerslag / Bewolking / Maan"
-            app:boxStrokeColor="#8FC99E">
-
-            <com.google.android.material.textfield.TextInputEditText
-                android:id="@+id/et_weather_notes"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:inputType="text"
-                android:textColor="#E6ECE9" />
-        </com.google.android.material.textfield.TextInputLayout>
-
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/btn_save_session"
-            android:layout_width="match_parent"
-            android:layout_height="56dp"
-            android:layout_marginTop="20dp"
-            android:text="Sessie opslaan"
-            android:textSize="16sp"
-            app:backgroundTint="#8FC99E"
-            app:cornerRadius="12dp" />
-
-        <TextView android:id="@+id/tv_session_status" android:layout_height="wrap_content" android:layout_marginBottom="16dp" android:layout_marginTop="12dp" android:layout_width="match_parent" android:text="Nog geen sessie opgeslagen." android:textColor="#9FB0A7" android:textSize="13sp"/>
-
-    </LinearLayout>
-</ScrollView>
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/btn_save_session"
+        style="@style/Widget.VT5.Button.Primary"
+        android:layout_width="match_parent"
+        android:layout_height="56dp"
+        android:layout_margin="12dp"
+        android:text="Ronde opslaan"
+        android:textSize="16sp" />
+</LinearLayout>

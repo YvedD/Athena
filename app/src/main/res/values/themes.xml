@@ -1,12 +1,80 @@
 <resources>
     <style name="Base.Theme.Athena" parent="Theme.Material3.Dark.NoActionBar">
-        <item name="android:windowBackground">#0D1110</item>
+        <item name="android:windowBackground">@color/vt5_glass_backdrop_bottom</item>
         <item name="colorSurface">#131A17</item>
         <item name="colorSurfaceContainer">#18211D</item>
-        <item name="colorOnSurface">#E6ECE9</item>
-        <item name="colorPrimary">#8FC99E</item>
-        <item name="colorOnPrimary">#0B2413</item>
+        <item name="colorOnSurface">@color/vt5_glass_title_text</item>
+        <item name="colorPrimary">@color/vt5_glass_cyan_bright</item>
+        <item name="colorOnPrimary">#08202E</item>
+        <item name="alertDialogTheme">@style/ThemeOverlay.Athena.Dialog</item>
+        <item name="android:alertDialogTheme">@style/Theme.Athena.PlatformDialog</item>
+        <item name="materialAlertDialogTheme">@style/ThemeOverlay.Athena.Dialog</item>
+        <item name="android:dialogTheme">@style/Theme.Athena.PlatformDialog</item>
     </style>
 
     <style name="Theme.Athena" parent="Base.Theme.Athena" />
+
+    <style name="ThemeOverlay.Athena.Dialog" parent="ThemeOverlay.Material3.MaterialAlertDialog">
+        <item name="android:windowBackground">@drawable/bg_vt5_glass_dialog</item>
+        <item name="android:colorBackground">@color/vt5_glass_card_bg</item>
+        <item name="colorSurface">@color/vt5_glass_card_bg</item>
+        <item name="colorOnSurface">@color/vt5_glass_title_text</item>
+        <item name="colorPrimary">@color/vt5_glass_cyan_bright</item>
+        <item name="android:textColor">@color/vt5_glass_title_text</item>
+    </style>
+
+    <style name="Theme.Athena.PlatformDialog" parent="Theme.Material3.Dark.Dialog.Alert">
+        <item name="android:windowBackground">@drawable/bg_vt5_glass_dialog</item>
+        <item name="android:colorBackground">@color/vt5_glass_card_bg</item>
+        <item name="android:textColor">@color/vt5_glass_title_text</item>
+        <item name="colorAccent">@color/vt5_glass_cyan_bright</item>
+    </style>
+
+    <style name="TextAppearance.Athena.BottomNavigation" parent="TextAppearance.Material3.LabelMedium">
+        <item name="android:textSize">11sp</item>
+    </style>
+
+    <style name="Widget.VT5.Button.Primary" parent="Widget.Material3.Button">
+        <item name="android:textAllCaps">false</item>
+        <item name="android:textColor">@color/vt5_white</item>
+        <item name="android:background">@drawable/vt5_btn_glass_primary</item>
+        <item name="backgroundTint">@null</item>
+        <item name="rippleColor">#4080D97A</item>
+    </style>
+
+    <style name="Widget.VT5.Button.Secondary" parent="Widget.Material3.Button">
+        <item name="android:textAllCaps">false</item>
+        <item name="android:textColor">@color/vt5_white</item>
+        <item name="android:background">@drawable/vt5_btn_glass_secondary</item>
+        <item name="backgroundTint">@null</item>
+        <item name="rippleColor">#40117CAF</item>
+    </style>
+
+    <style name="Widget.VT5.Button.Outlined" parent="Widget.Material3.Button.OutlinedButton">
+        <item name="android:textAllCaps">false</item>
+        <item name="android:textColor">@color/vt5_white</item>
+        <item name="cornerRadius">16dp</item>
+        <item name="strokeColor">@color/vt5_glass_cyan_stroke</item>
+        <item name="strokeWidth">1.5dp</item>
+        <item name="backgroundTint">@color/vt5_glass_subcard_bg</item>
+    </style>
+
+    <style name="Widget.VT5.TextInputLayout.Glass" parent="Widget.Material3.TextInputLayout.OutlinedBox">
+        <item name="boxBackgroundColor">@color/vt5_glass_subcard_bg</item>
+        <item name="boxStrokeColor">@color/vt5_glass_cyan_bright</item>
+        <item name="hintTextColor">@color/vt5_glass_cyan_bright</item>
+        <item name="android:textColorHint">@color/vt5_glass_subtitle_text</item>
+        <item name="boxCornerRadiusTopStart">10dp</item>
+        <item name="boxCornerRadiusTopEnd">10dp</item>
+        <item name="boxCornerRadiusBottomStart">10dp</item>
+        <item name="boxCornerRadiusBottomEnd">10dp</item>
+    </style>
+
+    <style name="Widget.VT5.SectionHeader" parent="">
+        <item name="android:textColor">@color/vt5_glass_cyan_bright</item>
+        <item name="android:textSize">12sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:letterSpacing">0.08</item>
+        <item name="android:textAllCaps">true</item>
+    </style>
 </resources>

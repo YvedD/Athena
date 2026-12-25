@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="vt5_glass_overlay_bg">#85080E14</color>
+    <color name="vt5_glass_overlay_bg_strong">#C2080E14</color>
+    <color name="vt5_main_background_overlay">#66080E14</color>
+    <color name="vt5_glass_card_bg">#CC121A24</color>
+    <color name="vt5_glass_subcard_bg">#990E141D</color>
+    <color name="vt5_glass_tile_bg">#AA121A24</color>
+    <color name="vt5_glass_tile_selected_bg">#C4103B2A</color>
+    <color name="vt5_glass_tile_recent_bg">#B3142636</color>
+    <color name="vt5_glass_tile_pending_bg">#BD2B1609</color>
+    <color name="vt5_glass_cyan_stroke">#227CAF</color>
+    <color name="vt5_glass_cyan_bright">#38BDF8</color>
+    <color name="vt5_glass_divider">#40227CAF</color>
+    <color name="vt5_glass_title_text">#FFFFFF</color>
+    <color name="vt5_glass_subtitle_text">#B0BEC5</color>
+    <color name="vt5_glass_accent_text">#227CAF</color>
+    <color name="vt5_glass_backdrop_top">#0F2A3D</color>
+    <color name="vt5_glass_backdrop_bottom">#0A1A14</color>
+</resources>
