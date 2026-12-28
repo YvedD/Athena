@@ -8,7 +8,6 @@ import okhttp3.Request
 import org.osmdroid.util.GeoPoint
 import java.io.IOException
 import java.util.Locale
-import java.util.concurrent.TimeUnit
 
 internal enum class RouteMode(
     val osrmService: String,
@@ -45,7 +44,12 @@ internal fun geoJsonPoint(longitude: Double, latitude: Double): GeoPoint =
     GeoPoint(latitude, longitude)
 
 internal class OsrmRouteService(
-    private val client: OkHttpClient = defaultClient
+    private val client: OkHttpClient = AthenaHttpClient.clientFor(
+        readTimeoutSeconds = 45L,
+        callTimeoutSeconds = 60L,
+        connectTimeoutSeconds = 15L,
+        writeTimeoutSeconds = 15L
+    )
 ) {
     fun calculate(points: List<GeoPoint>, mode: RouteMode): CalculatedRoute {
         require(points.size >= 2) {
@@ -323,11 +327,5 @@ internal class OsrmRouteService(
 
     private companion object {
         const val TAG = "OsrmRoute"
-        val defaultClient = OkHttpClient.Builder()
-            .connectTimeout(15, TimeUnit.SECONDS)
-            .readTimeout(45, TimeUnit.SECONDS)
-            .writeTimeout(15, TimeUnit.SECONDS)
-            .callTimeout(60, TimeUnit.SECONDS)
-            .build()
     }
 }

@@ -1,6 +1,7 @@
 package be.npmiddenkust.athena.data
 
 import android.content.Context
+import be.npmiddenkust.athena.UserProfile
 import be.npmiddenkust.athena.UserProfileStore
 import kotlinx.coroutines.runBlocking
 import org.json.JSONArray
@@ -11,28 +12,40 @@ import java.util.Locale
 import java.util.UUID
 
 internal object SurveyRoundStore {
-    private const val PREFERENCES = "survey_state"
-    private const val ACTIVE_ROUND = "active_round"
-
-    fun activeRound(context: Context): Int =
-        context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
-            .getInt(ACTIVE_ROUND, 1)
-            .coerceIn(1, 3)
-
-    fun setActiveRound(context: Context, round: Int) {
-        require(round in 1..3)
-        context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
-            .edit()
-            .putInt(ACTIVE_ROUND, round)
-            .apply()
-    }
-
     fun ensureRound(context: Context, year: Int, number: Int): SurveyRoundEntity {
         require(number in 1..3)
         val dao = SurveyDatabaseProvider.database(context).surveyDao()
         dao.findRound(year, number)?.let { return it }
 
         val profile = runBlocking { UserProfileStore.read(context.applicationContext) }
+        return buildRoundEntity(year, number, profile).also(dao::saveRound)
+    }
+
+    suspend fun ensureRoundSuspend(
+        context: Context,
+        year: Int,
+        number: Int
+    ): SurveyRoundEntity {
+        require(number in 1..3)
+        val appContext = context.applicationContext
+        val existing = SurveyDatabaseProvider.withDb(appContext) { db ->
+            db.surveyDao().findRound(year, number)
+        }
+        if (existing != null) return existing
+
+        val profile = UserProfileStore.read(appContext)
+        return SurveyDatabaseProvider.withDb(appContext) { db ->
+            val dao = db.surveyDao()
+            dao.findRound(year, number)?.let { return@withDb it }
+            buildRoundEntity(year, number, profile).also(dao::saveRound)
+        }
+    }
+
+    private fun buildRoundEntity(
+        year: Int,
+        number: Int,
+        profile: UserProfile
+    ): SurveyRoundEntity {
         val now = System.currentTimeMillis()
         return SurveyRoundEntity().apply {
             id = UUID.randomUUID().toString()
@@ -47,7 +60,7 @@ internal object SurveyRoundStore {
             surveyDate = SimpleDateFormat("dd/MM/yyyy", Locale.getDefault()).format(Date())
             createdAtMillis = now
             updatedAtMillis = now
-        }.also(dao::saveRound)
+        }
     }
 
     fun saveFormRound(context: Context, year: Int, data: JSONObject): SurveyRoundEntity {

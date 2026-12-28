@@ -17,4 +17,6 @@
     <color name="vt5_glass_accent_text">#227CAF</color>
     <color name="vt5_glass_backdrop_top">#0F2A3D</color>
     <color name="vt5_glass_backdrop_bottom">#0A1A14</color>
+    <color name="vt5_glass_status_error_bg">#33FF6B6B</color>
+    <color name="vt5_glass_status_ok_bg">#3380D97A</color>
 </resources>

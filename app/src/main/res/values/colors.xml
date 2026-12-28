@@ -9,8 +9,8 @@
     <color name="vt5_purple">#9103A9</color>
 
     <!-- 500x500m kwadranten: kleuren van de lijnen -->
-    <color name="map_subgrid_500m_center_stroke">#FF008CFF</color>
-    <color name="map_subgrid_500m_other_stroke">#CC008CFF</color>
+    <color name="map_subgrid_500m_center_stroke">#A04567</color>
+    <color name="map_subgrid_500m_other_stroke">#A04567</color>
 
     <!--
         500x500m kwadranten: soort lijn (map_subgrid_500m_line_style)
@@ -41,5 +41,67 @@
     <color name="map_utm_code_dark_center">#D7F2DC</color>
     <color name="map_utm_code_dark_other">#D7F2DC</color>
     <color name="map_utm_code_dark_halo">#E60D1110</color>
+
+    <!--
+        Navigatie-route (NavigationActivity): lijnkleur van de actieve navigatieroute op de kaart.
+        Formaat: #RRGGBB (volledig dekkend) of #AARRGGBB (met transparantie, bv. #CC9103A9).
+    -->
+    <color name="map_navigation_route_line">#9103A9</color>
+
+    <!-- Geïntegreerde protocol-overlay & veldkaart-statussen -->
+    <color name="protocol_start_ripple">#4080D97A</color>
+    <color name="protocol_pause_ripple">#45FFA94D</color>
+    <color name="protocol_emergency_fill">#CC8E1616</color>
+    <color name="protocol_emergency_ripple">#55FF6B6B</color>
+    <color name="protocol_pick_banner_bg">#D90E3B54</color>
+    <color name="map_station_visited_observation">#43A047</color>
+    <color name="map_station_visited_no_response">#38BDF8</color>
+    <color name="map_station_visited_tawny_owl">#FFA94D</color>
+    <color name="map_station_unvisited">#E53935</color>
+    <color name="map_simultaneous_line">#22C55E</color>
+    <color name="map_simultaneous_line_red_light">#D98C3B1E</color>
+    <color name="map_distance_ring_stroke">#CC38BDF8</color>
+    <color name="map_distance_ring_fill">#1238BDF8</color>
+
+    <!-- Roodlicht-nachtzichtmodus (Fase 3.1): behoud van scotopisch nachtzicht -->
+    <color name="night_vision_red_scrim">#334D0000</color>
+    <color name="night_vision_red_accent">#D94B2B</color>
+    <color name="night_vision_red_chip_checked_bg">#AA4A0E0E</color>
+    <color name="night_vision_red_chip_checked_stroke">#D94B2B</color>
+    <color name="night_vision_red_chip_checked_text">#F5C6B8</color>
+
+    <!-- UTM-grid & labels in roodlicht-modus (donkerrood / amber contrast, geen blauw/cyaan) -->
+    <color name="map_grid_red_light_center">#D9B83227</color>
+    <color name="map_grid_red_light_other">#7A7F1D1D</color>
+    <color name="map_grid_red_light_fill">#226E1414</color>
+    <color name="map_subgrid_500m_red_light_center">#B3A83E1E</color>
+    <color name="map_subgrid_500m_red_light_other">#6E7A2A16</color>
+    <color name="map_assigned_block_red_light_stroke">#D9C85A17</color>
+    <color name="map_utm_code_red_light_center">#E6D95A2B</color>
+    <color name="map_utm_code_red_light_other">#B3A83B22</color>
+    <color name="map_utm_code_red_light_halo">#E60A0000</color>
+    <color name="map_quadrant_label_red_light_center">#E6C44524</color>
+    <color name="map_quadrant_label_red_light_other">#998C2B1C</color>
+    <color name="map_quadrant_label_red_light_halo">#CC0A0000</color>
+
+    <!-- Navigatie-route & markers in roodlicht-modus -->
+    <color name="map_navigation_route_line_red_light">#E6D94B2B</color>
+    <color name="map_navigation_current_red_light">#E6C85A17</color>
+    <color name="map_navigation_target_red_light">#E6B81D18</color>
+    <color name="map_navigation_outline_red_light">#CC5E1A12</color>
+
+    <!-- Niet-storende gekleurde kwadrant-overlay (afgewerkt 500x500m kwadrant per ronde & datum) -->
+    <color name="map_quadrant_done_r1_fill">#3322C55E</color>
+    <color name="map_quadrant_done_r1_stroke">#B380D97A</color>
+    <color name="map_quadrant_done_r2_fill">#3338BDF8</color>
+    <color name="map_quadrant_done_r2_stroke">#B338BDF8</color>
+    <color name="map_quadrant_done_r3_fill">#33FFA94D</color>
+    <color name="map_quadrant_done_r3_stroke">#B3FFA94D</color>
+    <color name="map_quadrant_done_badge_bg">#BF0E141D</color>
+
+    <!-- Roodlicht-veilige kwadrant-overlay (geen blauw/groen licht in nachtzichtmodus) -->
+    <color name="map_quadrant_done_red_light_fill">#36B84A24</color>
+    <color name="map_quadrant_done_red_light_stroke">#B3D95A2B</color>
+    <color name="map_quadrant_done_badge_bg_red_light">#CC1A0505</color>
 
 </resources>

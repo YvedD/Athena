@@ -1,0 +1,432 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/reposition_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/vt5_glass_backdrop_bottom">
+
+    <org.osmdroid.views.MapView
+        android:id="@+id/reposition_map_view"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent" />
+
+    <FrameLayout
+        android:id="@+id/reposition_overlay_container"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:clipToPadding="false">
+
+        <!-- Zwevend glazen kop-paneel met kaartlaag-chips en roodlicht -->
+        <com.google.android.material.card.MaterialCardView
+            android:id="@+id/card_reposition_header"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_gravity="top"
+            android:layout_marginStart="12dp"
+            android:layout_marginTop="10dp"
+            android:layout_marginEnd="12dp"
+            app:cardBackgroundColor="@color/vt5_glass_card_bg"
+            app:cardCornerRadius="18dp"
+            app:cardElevation="0dp"
+            app:strokeColor="@color/vt5_glass_cyan_stroke"
+            app:strokeWidth="1.2dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+
+                <View
+                    android:layout_width="match_parent"
+                    android:layout_height="2dp"
+                    android:background="@drawable/bg_vt5_glass_top_highlight" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:paddingStart="12dp"
+                    android:paddingTop="10dp"
+                    android:paddingEnd="12dp"
+                    android:paddingBottom="10dp">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btn_reposition_back"
+                            style="@style/Widget.VT5.Button.Outlined"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:minWidth="44dp"
+                            android:minHeight="44dp"
+                            android:paddingStart="12dp"
+                            android:paddingEnd="12dp"
+                            android:text="@string/reposition_back_button"
+                            android:textSize="13sp" />
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="10dp"
+                            android:layout_weight="1"
+                            android:orientation="vertical">
+
+                            <TextView
+                                android:id="@+id/tv_reposition_title"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:ellipsize="end"
+                                android:maxLines="1"
+                                android:text="@string/reposition_title_owls"
+                                android:textColor="@color/vt5_glass_title_text"
+                                android:textSize="16sp"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:id="@+id/tv_reposition_hint"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="2dp"
+                                android:text="@string/reposition_hint_owls"
+                                android:textColor="@color/vt5_glass_subtitle_text"
+                                android:textSize="12sp" />
+                        </LinearLayout>
+
+                        <TextView
+                            android:id="@+id/tv_reposition_change_badge"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="8dp"
+                            android:background="@drawable/bg_vt5_glass_badge_improved"
+                            android:paddingStart="10dp"
+                            android:paddingTop="4dp"
+                            android:paddingEnd="10dp"
+                            android:paddingBottom="4dp"
+                            android:textColor="@color/vt5_glass_cyan_bright"
+                            android:textSize="11sp"
+                            android:textStyle="bold"
+                            android:visibility="gone" />
+                    </LinearLayout>
+
+                    <View
+                        android:layout_width="match_parent"
+                        android:layout_height="1dp"
+                        android:layout_marginTop="8dp"
+                        android:layout_marginBottom="6dp"
+                        android:background="@color/vt5_glass_divider" />
+
+                    <HorizontalScrollView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:scrollbars="none">
+
+                        <LinearLayout
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal">
+
+                            <com.google.android.material.chip.Chip
+                                android:id="@+id/chip_layer_topo"
+                                style="@style/Widget.Material3.Chip.Filter"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:checkable="true"
+                                android:minHeight="44dp"
+                                android:text="@string/reposition_layer_topo"
+                                android:textColor="@color/vt5_chip_text"
+                                android:textSize="12sp"
+                                android:textStyle="bold"
+                                app:checkedIconTint="@color/vt5_glass_cyan_bright"
+                                app:chipBackgroundColor="@color/vt5_chip_bg"
+                                app:chipCornerRadius="999dp"
+                                app:chipMinHeight="44dp"
+                                app:chipStrokeColor="@color/vt5_chip_stroke"
+                                app:chipStrokeWidth="1.5dp" />
+
+                            <com.google.android.material.chip.Chip
+                                android:id="@+id/chip_layer_dark"
+                                style="@style/Widget.Material3.Chip.Filter"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginStart="6dp"
+                                android:checkable="true"
+                                android:minHeight="44dp"
+                                android:text="@string/reposition_layer_dark"
+                                android:textColor="@color/vt5_chip_text"
+                                android:textSize="12sp"
+                                android:textStyle="bold"
+                                app:checkedIconTint="@color/vt5_glass_cyan_bright"
+                                app:chipBackgroundColor="@color/vt5_chip_bg"
+                                app:chipCornerRadius="999dp"
+                                app:chipMinHeight="44dp"
+                                app:chipStrokeColor="@color/vt5_chip_stroke"
+                                app:chipStrokeWidth="1.5dp" />
+
+                            <com.google.android.material.chip.Chip
+                                android:id="@+id/chip_layer_satellite"
+                                style="@style/Widget.Material3.Chip.Filter"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginStart="6dp"
+                                android:checkable="true"
+                                android:minHeight="44dp"
+                                android:text="@string/map_satellite"
+                                android:textColor="@color/vt5_chip_text"
+                                android:textSize="12sp"
+                                android:textStyle="bold"
+                                app:checkedIconTint="@color/vt5_glass_cyan_bright"
+                                app:chipBackgroundColor="@color/vt5_chip_bg"
+                                app:chipCornerRadius="999dp"
+                                app:chipMinHeight="44dp"
+                                app:chipStrokeColor="@color/vt5_chip_stroke"
+                                app:chipStrokeWidth="1.5dp" />
+
+                            <com.google.android.material.chip.Chip
+                                android:id="@+id/chip_layer_red_light"
+                                style="@style/Widget.Material3.Chip.Filter"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginStart="6dp"
+                                android:checkable="true"
+                                android:minHeight="44dp"
+                                android:text="@string/map_red_light"
+                                android:textColor="@color/vt5_chip_red_light_text"
+                                android:textSize="12sp"
+                                android:textStyle="bold"
+                                app:checkedIconTint="@color/night_vision_red_accent"
+                                app:chipBackgroundColor="@color/vt5_chip_red_light_bg"
+                                app:chipCornerRadius="999dp"
+                                app:chipMinHeight="44dp"
+                                app:chipStrokeColor="@color/vt5_chip_red_light_stroke"
+                                app:chipStrokeWidth="1.5dp" />
+
+                            <com.google.android.material.chip.Chip
+                                android:id="@+id/chip_recenter_map"
+                                style="@style/Widget.Material3.Chip.Assist"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginStart="6dp"
+                                android:minHeight="44dp"
+                                android:text="@string/reposition_recenter"
+                                android:textColor="@color/vt5_chip_text"
+                                android:textSize="12sp"
+                                android:textStyle="bold"
+                                app:chipBackgroundColor="@color/vt5_chip_bg"
+                                app:chipCornerRadius="999dp"
+                                app:chipMinHeight="44dp"
+                                app:chipStrokeColor="@color/vt5_chip_stroke"
+                                app:chipStrokeWidth="1.5dp" />
+                        </LinearLayout>
+                    </HorizontalScrollView>
+                </LinearLayout>
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
+        <!-- Zwevend glazen bedieningspaneel onderaan (exemplaar-chips, live info & Stap 1 bevestiging) -->
+        <com.google.android.material.card.MaterialCardView
+            android:id="@+id/card_reposition_bottom"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_gravity="bottom"
+            android:layout_marginStart="12dp"
+            android:layout_marginEnd="12dp"
+            android:layout_marginBottom="10dp"
+            app:cardBackgroundColor="@color/vt5_glass_card_bg"
+            app:cardCornerRadius="20dp"
+            app:cardElevation="0dp"
+            app:strokeColor="@color/vt5_glass_cyan_stroke"
+            app:strokeWidth="1.5dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+
+                <View
+                    android:layout_width="match_parent"
+                    android:layout_height="2dp"
+                    android:background="@drawable/bg_vt5_glass_top_highlight" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:padding="12dp">
+
+                    <!-- Horizontale ChipGroup voor exemplaar-selectie (alleen in MODE_REPOSITION_OWLS) -->
+                    <HorizontalScrollView
+                        android:id="@+id/scroll_owl_chips"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginBottom="8dp"
+                        android:scrollbars="none"
+                        android:visibility="gone">
+
+                        <com.google.android.material.chip.ChipGroup
+                            android:id="@+id/chip_group_owls"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            app:selectionRequired="true"
+                            app:singleLine="true"
+                            app:singleSelection="true" />
+                    </HorizontalScrollView>
+
+                    <!-- Live positie- & verschuivingskaart -->
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:background="@drawable/bg_vt5_glass_subpanel"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal"
+                        android:paddingStart="12dp"
+                        android:paddingTop="10dp"
+                        android:paddingEnd="10dp"
+                        android:paddingBottom="10dp">
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:orientation="vertical">
+
+                            <TextView
+                                android:id="@+id/tv_active_item_title"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:ellipsize="end"
+                                android:maxLines="1"
+                                android:textColor="@color/vt5_glass_title_text"
+                                android:textSize="14sp"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:id="@+id/tv_active_item_details"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="2dp"
+                                android:lineSpacingExtra="2dp"
+                                android:textColor="@color/vt5_glass_subtitle_text"
+                                android:textSize="12sp" />
+
+                            <TextView
+                                android:id="@+id/tv_active_item_delta"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="3dp"
+                                android:textColor="@color/vt5_glass_cyan_bright"
+                                android:textSize="12sp"
+                                android:textStyle="bold"
+                                android:visibility="gone" />
+                        </LinearLayout>
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btn_reset_selected_item"
+                            style="@style/Widget.VT5.Button.Outlined"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="8dp"
+                            android:minWidth="44dp"
+                            android:minHeight="44dp"
+                            android:paddingStart="12dp"
+                            android:paddingEnd="12dp"
+                            android:text="@string/reposition_reset_single"
+                            android:textColor="@color/vt5_orange"
+                            android:textSize="12sp"
+                            android:visibility="gone"
+                            app:strokeColor="@color/vt5_orange" />
+                    </LinearLayout>
+
+                    <View
+                        android:layout_width="match_parent"
+                        android:layout_height="1dp"
+                        android:layout_marginTop="10dp"
+                        android:layout_marginBottom="10dp"
+                        android:background="@color/vt5_glass_divider" />
+
+                    <!-- Stap 1: Voorlopig bevestigen -->
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btn_provisional_confirm"
+                        style="@style/Widget.VT5.Button.Primary"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:enabled="false"
+                        android:minHeight="48dp"
+                        android:text="@string/reposition_provisional_confirm_default"
+                        android:textSize="14sp"
+                        android:textStyle="bold" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:orientation="horizontal">
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btn_reset_all"
+                            style="@style/Widget.VT5.Button.Outlined"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginEnd="6dp"
+                            android:layout_weight="1"
+                            android:enabled="false"
+                            android:minHeight="44dp"
+                            android:text="@string/reposition_reset_all"
+                            android:textSize="13sp" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btn_cancel_reposition"
+                            style="@style/Widget.VT5.Button.Outlined"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="6dp"
+                            android:layout_weight="1"
+                            android:minHeight="44dp"
+                            android:text="@string/action_cancel"
+                            android:textSize="13sp" />
+                    </LinearLayout>
+                </LinearLayout>
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
+        <!-- Laad-indicator tijdens Room-query -->
+        <com.google.android.material.card.MaterialCardView
+            android:id="@+id/reposition_loading_card"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:visibility="gone"
+            app:cardBackgroundColor="@color/vt5_glass_card_bg"
+            app:cardCornerRadius="18dp"
+            app:cardElevation="0dp"
+            app:strokeColor="@color/vt5_glass_cyan_stroke"
+            app:strokeWidth="1.5dp">
+
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:padding="16dp">
+
+                <ProgressBar
+                    android:layout_width="24dp"
+                    android:layout_height="24dp"
+                    android:indeterminateTint="@color/vt5_glass_cyan_bright" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="12dp"
+                    android:text="@string/reposition_loading"
+                    android:textColor="@color/vt5_glass_title_text"
+                    android:textSize="14sp" />
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+    </FrameLayout>
+</FrameLayout>

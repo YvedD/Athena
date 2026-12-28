@@ -77,6 +77,12 @@ android {
         versionName = appVersionName
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        javaCompileOptions {
+            annotationProcessorOptions {
+                arguments += mapOf("room.schemaLocation" to "$projectDir/schemas")
+            }
+        }
     }
 
     buildTypes {
@@ -102,6 +108,7 @@ dependencies {
     implementation(libs.androidx.activity.ktx)
     implementation(libs.androidx.appcompat)
     implementation(libs.androidx.constraintlayout)
+    implementation(libs.androidx.recyclerview)
     implementation(libs.androidx.core.ktx)
     implementation(libs.material)
     implementation("androidx.datastore:datastore-preferences:1.1.1")
@@ -110,6 +117,7 @@ dependencies {
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(libs.androidx.junit)
     implementation(libs.androidx.room.runtime)
+    implementation(libs.androidx.room.ktx)
     annotationProcessor(libs.androidx.room.compiler)
     implementation("org.osmdroid:osmdroid-android:6.1.20")
     implementation("mil.nga:mgrs:2.1.0")
@@ -271,9 +279,38 @@ val uploadReleaseToGitHub = tasks.register("uploadReleaseToGitHub") {
 
         val assetName = "Athena $appVersionName build $appBuildNumber.apk"
         val normalizedAssetName = assetName.replace(" ", ".")
-        val assetAlreadyExists = Regex(
-            "\"(?:name|label)\"\\s*:\\s*\"(?:${Regex.escape(assetName)}|${Regex.escape(normalizedAssetName)})\""
-        ).containsMatchIn(releaseBody)
+        val displayAssetPattern = Regex("^Athena ([0-9]+(?:\\.[0-9]+)*) build (\\d+)\\.apk$")
+        val githubAssetPattern = Regex("^Athena\\.([0-9]+(?:\\.[0-9]+)*)\\.build\\.(\\d+)\\.apk$")
+
+        fun fetchAllReleaseAssets(): List<Map<String, Any?>> {
+            val slurper = groovy.json.JsonSlurper()
+            val all = mutableListOf<Map<String, Any?>>()
+            for (page in 1..20) {
+                val assetsUri = URI.create("$apiBase/releases/$releaseId/assets?per_page=100&page=$page")
+                val assetsResponse = client.send(
+                    apiRequest(assetsUri).GET().build(),
+                    HttpResponse.BodyHandlers.ofString()
+                )
+                if (assetsResponse.statusCode() != 200) {
+                    throw GradleException(
+                        "Could not list assets for '$releaseTitle' (HTTP ${assetsResponse.statusCode()})."
+                    )
+                }
+                @Suppress("UNCHECKED_CAST")
+                val pageItems = (slurper.parseText(assetsResponse.body()) as? List<Map<String, Any?>>).orEmpty()
+                all += pageItems
+                if (pageItems.size < 100) break
+            }
+            return all
+        }
+
+        val existingAssets = fetchAllReleaseAssets()
+        val assetAlreadyExists = existingAssets.any { asset ->
+            val name = asset["name"] as? String
+            val label = asset["label"] as? String
+            name == assetName || name == normalizedAssetName ||
+                label == assetName || label == normalizedAssetName
+        }
         if (assetAlreadyExists) {
             throw GradleException("The asset '$assetName' already exists; BUILD_NUMBER was not changed.")
         }
@@ -300,6 +337,31 @@ val uploadReleaseToGitHub = tasks.register("uploadReleaseToGitHub") {
             )
         }
         logger.lifecycle("Uploaded '$assetName' to '$releaseTitle' (tag $releaseTag).")
+
+        val maxRetainedAssets = 3
+        val updatedAssets = fetchAllReleaseAssets()
+            .mapNotNull { asset ->
+                val id = (asset["id"] as? Number)?.toLong() ?: return@mapNotNull null
+                val label = asset["label"] as? String ?: ""
+                val name = asset["name"] as? String ?: ""
+                val match = displayAssetPattern.matchEntire(label)
+                    ?: githubAssetPattern.matchEntire(name)
+                    ?: return@mapNotNull null
+                val build = match.groupValues[2].toLongOrNull() ?: return@mapNotNull null
+                Triple(id, name.ifBlank { label }, build)
+            }
+            .sortedByDescending { it.third }
+        updatedAssets.drop(maxRetainedAssets).forEach { (assetId, oldName, _) ->
+            val deleteResponse = client.send(
+                apiRequest(URI.create("$apiBase/releases/assets/$assetId")).DELETE().build(),
+                HttpResponse.BodyHandlers.ofString()
+            )
+            if (deleteResponse.statusCode() in 200..299) {
+                logger.lifecycle("Removed older release asset '$oldName'.")
+            } else {
+                logger.warn("Could not remove older release asset '$oldName' (HTTP ${deleteResponse.statusCode()}).")
+            }
+        }
 
         versionFile.writeText(
             buildNumberPattern.replaceFirst(versionContents, "BUILD_NUMBER=${appBuildNumber + 1}")

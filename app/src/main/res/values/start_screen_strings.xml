@@ -3,13 +3,25 @@
     <string name="start_screen_title">Welkom bij Athena</string>
     <string name="start_screen_subtitle">Je veldwerk, updates en instellingen op één plek.</string>
     <string name="profile_settings">Basisgegevens instellen</string>
+    <string name="start_navigation_button">Start navigatie</string>
+    <string name="start_protocol_button">Start protocol</string>
+    <string name="start_open_overview_and_observations">Overzichtskaart &amp; waarnemingen</string>
     <string name="save_and_continue">Start Athena</string>
-    <string name="exit_app">Afsluiten</string>
+    <string name="exit_app">App afsluiten</string>
 
     <string name="welcome_info_button_desc">Welkomstgids en uitleg tonen</string>
     <string name="welcome_dialog_title">Welkom bij Athena</string>
     <string name="welcome_dialog_subtitle">Snelstartgids voor je veldwerk</string>
-    <string name="welcome_dialog_intro">Fijn dat je Athena gebruikt! Deze app ondersteunt je van voorbereiding tot veldbezoek. Hieronder zie je in het kort wat Athena allemaal in huis heeft. Je kan dit overzicht later altijd opnieuw openen via het uitroepteken-icoontje linksboven op het startscherm.</string>
+    <string name="welcome_dialog_intro">Fijn dat je Athena gebruikt! Deze app ondersteunt je van voorbereiding tot veldbezoek, gebaseerd op het gestandaardiseerde Steenuil-inventarisatieprotocol van Verwaerde et al. (1999). Je kan dit overzicht later altijd opnieuw openen via het uitroepteken-icoontje linksboven op het startscherm.</string>
+    <string name="welcome_protocol_section_header">Wetenschappelijk protocol</string>
+    <string name="welcome_protocol_source_title">Verwaerde et al. (1999) — Steenuilprotocol</string>
+    <string name="welcome_protocol_badge_pdf">PDF</string>
+    <string name="welcome_protocol_source_body">Athena volgt het gestandaardiseerde inventarisatieprotocol uit Oriolus 65(3), pp. 109–116 (Verwaerde, Van Nieuwenhuyse, Nollet &amp; Bracquené, 1999): 1 × 1 km UTM-hokken met 4 kwadranten van 500 × 500 m, het officiële protocolgeluid (inclusief pauzes), 5 minuten naluisteren en registratie van zowel waarnemingen als nulwaarnemingen.</string>
+    <string name="welcome_protocol_open_pdf_button">Lees origineel protocol (PDF)</string>
+    <string name="welcome_protocol_open_pdf_desc">Open het volledige standaardprotocol van Verwaerde et al. (1999) in een PDF-viewer</string>
+    <string name="protocol_pdf_chooser_title">Open Verwaerde et al. (1999) met</string>
+    <string name="protocol_pdf_no_viewer_toast">Geen PDF-viewer gevonden op dit toestel. Installeer eerst een PDF-app om het protocol te lezen.</string>
+    <string name="protocol_pdf_open_failed_toast">Het protocol-PDF kon niet worden geopend.</string>
     <string name="welcome_dialog_features_header">Wat deze app in huis heeft</string>
 
     <string name="welcome_feature_maps_title">Verschillende kaartweergaves</string>
@@ -17,7 +29,7 @@
 
     <string name="welcome_feature_voice_title">Spraakinvoer in het veld</string>
     <string name="welcome_feature_voice_body">Richt de bovenkant van je toestel naar de roepende vogel en spreek je waarneming direct in. Athena bepaalt automatisch de richting via het kompas en zet de waarneming meteen op de kaart.</string>
-    <string name="welcome_feature_voice_tip">Belangrijk: gebruik altijd het woord \"OP\" tussen soortnaam en afstand — bijvoorbeeld: \"Steenuil OP 80 meter\".</string>
+    <string name="welcome_feature_voice_tip">Tip: richt je toestel naar de roep en spreek vlot in — bijvoorbeeld: \"Steenuil 80 meter\" of \"Steenuil op 100 meter\". Het kompas wordt meteen bij het begin van je zin vastgezet.</string>
 
     <string name="welcome_feature_profile_title">Persoonsgegevens instellen</string>
     <string name="welcome_feature_profile_body">Via het tandwiel-icoon rechtsboven vul je éénmalig je naam, adres, telefoonnummer en e-mailadres in. Je kan daar ook je woonadres opslaan als vertrekpunt \"Thuis\".</string>
@@ -31,10 +43,24 @@
     <string name="welcome_feature_updates_title">Automatisch updatesysteem</string>
     <string name="welcome_feature_updates_body">Athena controleert zelf op nieuwere versies van de app. Zodra er een update klaarstaat verschijnt er een melding bij de updateknop en kan je de nieuwe versie rechtstreeks downloaden en installeren.</string>
 
-    <string name="welcome_feature_observations_title">Waarnemingenbeheer</string>
-    <string name="welcome_beta_badge">BÈTA</string>
-    <string name="welcome_feature_observations_body">Via het tabblad Waarnemingen bekijk en beheer je jouw geregistreerde veldwaarnemingen overzichtelijk op één plaats. Deze module is op dit moment in bèta en wordt verder uitgebreid.</string>
+    <string name="welcome_feature_observations_title">Waarnemingenbeheer &amp; export</string>
+    <string name="welcome_beta_badge">NIEUW</string>
+    <string name="welcome_feature_observations_body">Via het tabblad Waarnemingen bekijk, bewerk en filter je jouw geregistreerde veldwaarnemingen overzichtelijk op één plaats, en exporteer je ze eenvoudig als CSV of GeoJSON.</string>
 
     <string name="welcome_dont_show_again">Niet meer opnieuw tonen bij het opstarten</string>
     <string name="welcome_close_button">Begrepen</string>
+
+    <string name="whats_new_button_desc">Wat is nieuw in Athena tonen</string>
+    <string name="whats_new_dialog_title">Wat is nieuw in Athena</string>
+    <string name="whats_new_dialog_subtitle">Overzicht van nieuwe en eerdere functies</string>
+    <string name="whats_new_version_selector_label">Kies versie</string>
+    <string name="whats_new_version_selector_desc">Selecteer een app-versie om de wijzigingen te lezen</string>
+    <string name="whats_new_section_highlights">Nieuw &amp; verbeterd in deze update</string>
+    <string name="whats_new_section_earlier">Ook nog steeds beschikbaar</string>
+    <string name="whats_new_dont_show_again">Niet meer tonen bij opstarten (tot de volgende grote update)</string>
+    <string name="whats_new_badge_latest">NIEUWSTE</string>
+    <string name="whats_new_badge_new">NIEUW</string>
+    <string name="whats_new_badge_improved">VERBETERD</string>
+    <string name="whats_new_badge_base">BASIS</string>
+    <string name="whats_new_dropdown_latest_suffix">%1$s • Nieuwste versie</string>
 </resources>

@@ -8,22 +8,29 @@
     android:fitsSystemWindows="true"
     tools:context=".MainActivity">
 
-    <ImageView
-        android:id="@+id/main_blur"
+    <FrameLayout
+        android:id="@+id/main_backdrop_container"
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:contentDescription="@null"
-        android:alpha="0.6"
-        android:scaleType="centerCrop"
-        android:src="@drawable/steenuil" />
+        android:layout_height="match_parent">
 
-    <ImageView
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:contentDescription="@null"
-        android:alpha="0.6"
-        android:scaleType="fitCenter"
-        android:src="@drawable/steenuil" />
+        <ImageView
+            android:id="@+id/main_blur"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:contentDescription="@null"
+            android:alpha="0.6"
+            android:scaleType="centerCrop"
+            android:src="@drawable/steenuil" />
+
+        <ImageView
+            android:id="@+id/main_backdrop_foreground"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:contentDescription="@null"
+            android:alpha="0.6"
+            android:scaleType="fitCenter"
+            android:src="@drawable/steenuil" />
+    </FrameLayout>
 
     <View
         android:layout_width="match_parent"

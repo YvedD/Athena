@@ -2,6 +2,7 @@ package be.npmiddenkust.athena.data;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.room.ColumnInfo;
 import androidx.room.Entity;
 import androidx.room.ForeignKey;
 import androidx.room.Index;
@@ -23,7 +24,13 @@ import androidx.room.PrimaryKey;
                         onDelete = ForeignKey.CASCADE
                 )
         },
-        indices = {@Index("roundId"), @Index("createdAtMillis"), @Index("visitId")}
+        indices = {
+                @Index("roundId"),
+                @Index("createdAtMillis"),
+                @Index("visitId"),
+                @Index("stationUtmCode"),
+                @Index(value = {"stationUtmCode", "observedAtMillis"})
+        }
 )
 public class ObservationEntity {
     @PrimaryKey
@@ -65,6 +72,23 @@ public class ObservationEntity {
     @NonNull public String wind = "";
     public long observedAtMillis;
     public long createdAtMillis;
+
+    @ColumnInfo(defaultValue = "''")
+    @NonNull public String stationUtmCode = "";
+    @ColumnInfo(defaultValue = "''")
+    @NonNull public String triggerPhase = "";
+    @ColumnInfo(defaultValue = "-1")
+    public int responseLatencySeconds = -1;
+    @ColumnInfo(defaultValue = "''")
+    @NonNull public String behaviorType = "";
+    @ColumnInfo(defaultValue = "1")
+    public int individualCount = 1;
+    @ColumnInfo(defaultValue = "''")
+    @NonNull public String simultaneousGroupId = "";
+    @ColumnInfo(defaultValue = "-1")
+    public int windBeaufort = -1;
+    @ColumnInfo(defaultValue = "-1.0")
+    public double windSpeedMs = -1.0;
 
     public ObservationEntity() {}
 }

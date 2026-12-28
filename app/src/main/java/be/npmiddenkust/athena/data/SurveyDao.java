@@ -31,8 +31,14 @@ public interface SurveyDao {
     @Update(onConflict = OnConflictStrategy.ABORT)
     int updateFieldSurveyVisit(FieldSurveyVisitEntity visit);
 
+    @Query("SELECT * FROM field_survey_visits WHERE id = :visitId LIMIT 1")
+    FieldSurveyVisitEntity findFieldSurveyVisitById(String visitId);
+
     @Query("SELECT * FROM field_survey_visits WHERE surveyYear = :year AND utmCode = :utmCode AND surveyDate = :surveyDate LIMIT 1")
     FieldSurveyVisitEntity findFieldSurveyVisit(int year, String utmCode, String surveyDate);
+
+    @Query("SELECT * FROM field_survey_visits WHERE surveyYear = :year AND utmCode = :utmCode AND roundNumber = :roundNumber LIMIT 1")
+    FieldSurveyVisitEntity findFieldSurveyVisitByRound(int year, String utmCode, int roundNumber);
 
     @Query("SELECT * FROM field_survey_visits WHERE surveyYear = :year AND utmCode = :utmCode ORDER BY roundNumber")
     List<FieldSurveyVisitEntity> getFieldSurveyVisitsForUtm(int year, String utmCode);
@@ -82,6 +88,51 @@ public interface SurveyDao {
     @Query("SELECT * FROM observations WHERE visitId = :visitId ORDER BY createdAtMillis")
     List<ObservationEntity> getObservationsForVisit(String visitId);
 
+    @Query("SELECT * FROM observations WHERE stationUtmCode = :utmCode OR (stationUtmCode = '' AND utmCode = :utmCode)")
+    List<ObservationEntity> getObservationsForStationUtm(String utmCode);
+
+    @Query("SELECT observationCode FROM observations WHERE (stationUtmCode = :utmCode OR (stationUtmCode = '' AND utmCode = :utmCode)) AND observedAtMillis >= :startMillis AND observedAtMillis < :endMillis")
+    List<String> getObservationCodesForStationUtmInRange(String utmCode, long startMillis, long endMillis);
+
     @Query("SELECT COUNT(*) FROM observations")
     int countObservations();
+
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    void insertStationVisit(StationVisitEntity visit);
+
+    @Update(onConflict = OnConflictStrategy.ABORT)
+    int updateStationVisit(StationVisitEntity visit);
+
+    @Query("SELECT * FROM station_visits WHERE id = :stationVisitId LIMIT 1")
+    StationVisitEntity findStationVisit(String stationVisitId);
+
+    @Query("DELETE FROM station_visits WHERE id = :stationVisitId")
+    int deleteStationVisit(String stationVisitId);
+
+    @Query("SELECT * FROM station_visits WHERE visitId = :visitId ORDER BY startedAtMillis")
+    List<StationVisitEntity> getStationVisitsForVisit(String visitId);
+
+    @Query("SELECT * FROM station_visits WHERE surveyYear = :year AND surveyDate = :surveyDate ORDER BY startedAtMillis")
+    List<StationVisitEntity> getStationVisitsForDate(int year, String surveyDate);
+
+    @Query("SELECT * FROM station_visits ORDER BY surveyYear, surveyDate, startedAtMillis")
+    List<StationVisitEntity> getAllStationVisits();
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    void insertSimultaneousLinks(List<SimultaneousLinkEntity> links);
+
+    @Query("DELETE FROM simultaneous_links WHERE simultaneousGroupId = :groupId")
+    void deleteSimultaneousLinksForGroup(String groupId);
+
+    @Query("DELETE FROM simultaneous_links WHERE fromObservationId = :observationId OR toObservationId = :observationId")
+    void deleteSimultaneousLinksForObservation(String observationId);
+
+    @Query("SELECT * FROM simultaneous_links WHERE simultaneousGroupId = :groupId ORDER BY createdAtMillis")
+    List<SimultaneousLinkEntity> getSimultaneousLinksForGroup(String groupId);
+
+    @Query("SELECT * FROM simultaneous_links ORDER BY createdAtMillis")
+    List<SimultaneousLinkEntity> getAllSimultaneousLinks();
+
+    @Query("SELECT * FROM observations WHERE simultaneousGroupId = :groupId ORDER BY createdAtMillis")
+    List<ObservationEntity> getObservationsInSimultaneousGroup(String groupId);
 }

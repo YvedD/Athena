@@ -1,24 +1,23 @@
 package be.npmiddenkust.athena
 
+import android.content.Context
 import android.util.Log
-import okhttp3.OkHttpClient
-import okhttp3.Request
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.Request
 import org.json.JSONArray
 import org.json.JSONException
 import java.io.IOException
-import java.util.concurrent.TimeUnit
 
 internal object HomeAddressGeocoder {
     private const val TAG = "HomeAddressGeocoder"
     private const val SEARCH_URL = "https://nominatim.openstreetmap.org/search"
-    private val client = OkHttpClient.Builder()
-        .connectTimeout(12, TimeUnit.SECONDS)
-        .readTimeout(20, TimeUnit.SECONDS)
-        .callTimeout(30, TimeUnit.SECONDS)
-        .build()
 
-    fun geocode(street: String, postalCode: String, municipality: String): HomeLocation {
+    fun geocode(
+        street: String,
+        postalCode: String,
+        municipality: String,
+        context: Context? = null
+    ): HomeLocation {
         val addressLabel = listOf(street.trim(), postalCode.trim(), municipality.trim())
             .filter(String::isNotBlank)
             .joinToString(", ")
@@ -41,6 +40,12 @@ internal object HomeAddressGeocoder {
             .header("User-Agent", "Athena-Android/1.0 (be.npmiddenkust.athena)")
             .header("Accept", "application/json")
             .build()
+        val client = AthenaHttpClient.clientFor(
+            context = context,
+            readTimeoutSeconds = 20L,
+            callTimeoutSeconds = 30L,
+            connectTimeoutSeconds = 12L
+        )
         try {
             client.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) {

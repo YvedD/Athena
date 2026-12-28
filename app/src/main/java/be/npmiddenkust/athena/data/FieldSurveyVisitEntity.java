@@ -8,7 +8,7 @@ import androidx.room.PrimaryKey;
 @Entity(
         tableName = "field_survey_visits",
         indices = {
-                @Index(value = {"surveyYear", "utmCode", "surveyDate"}, unique = true),
+                @Index(value = {"surveyYear", "utmCode", "surveyDate"}),
                 @Index(value = {"surveyYear", "utmCode", "roundNumber"}, unique = true)
         }
 )

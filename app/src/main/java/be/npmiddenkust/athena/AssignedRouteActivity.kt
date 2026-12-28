@@ -9,8 +9,12 @@ import android.graphics.Point
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.view.ViewGroup
+import android.widget.LinearLayout
+import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
@@ -18,10 +22,12 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.lifecycleScope
 import be.npmiddenkust.athena.databinding.ActivityAssignedRouteBinding
 import com.google.android.material.chip.Chip
+import com.google.android.material.progressindicator.LinearProgressIndicator
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import org.osmdroid.config.Configuration
 import org.osmdroid.util.BoundingBox
 import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.MapView
@@ -37,33 +43,40 @@ import kotlin.math.sqrt
 
 class AssignedRouteActivity : AppCompatActivity() {
     companion object {
-        const val EXTRA_SELECTED_BLOCK_CODES = "selected_block_codes"
+        private const val QUADRANTS_PER_UTM_BLOCK = 4
     }
 
-    private data class RouteCalculationOutcome(
-        val route: CalculatedRoute,
-        val standplaatsSaveError: Exception?
+    private data class InMemoryNavigationTarget(
+        val latitude: Double,
+        val longitude: Double,
+        val label: String
+    )
+
+    private data class InMemoryNavigationPlan(
+        val mode: String,
+        val targets: List<InMemoryNavigationTarget>
     )
 
     private data class LoadedRouteData(
         val home: HomeLocation,
         val blocks: List<AssignedBlockGeometry>,
-        val selectedCodes: Set<String>,
-        val userSelectedStandplaatsen: Map<Pair<String, Int>, AssignedStandplaats>
+        val selectedCodes: Set<String>
     )
 
     private lateinit var binding: ActivityAssignedRouteBinding
     private var blockGeometry: List<AssignedBlockGeometry> = emptyList()
     private var homeLocation: HomeLocation? = null
-    private var userSelectedStandplaatsen: Map<Pair<String, Int>, AssignedStandplaats> = emptyMap()
     private var currentRoute: CalculatedRoute? = null
     private var selectedRouteMode = RouteMode.BICYCLE
     private val selectedBlockCodes = linkedSetOf<String>()
     private val blockPolygons = mutableMapOf<String, Polygon>()
     private val quadrantPolygons = mutableMapOf<String, MutableList<Polygon>>()
     private var isCalculatingRoute = false
-    private var routeProgress: androidx.appcompat.app.AlertDialog? = null
+    private var routeProgress: AlertDialog? = null
+    private var tileDownloadJob: Job? = null
+    private var tileDownloadDialog: AlertDialog? = null
     private var pendingExport: Bitmap? = null
+    private var mapThemeMode: NightVisionHelper.MapThemeMode = NightVisionHelper.MapThemeMode.DAY
 
     private val savePngLauncher =
         registerForActivityResult(ActivityResultContracts.CreateDocument("image/png")) { uri ->
@@ -72,7 +85,11 @@ class AssignedRouteActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        Configuration.getInstance().userAgentValue = "${packageName}/Athena-Android"
+        val appContext = applicationContext
+        OfflineMapCacheManager.applyConfigurationDefaults(appContext)
+        lifecycleScope.launch(Dispatchers.IO) {
+            OfflineMapCacheManager.configure(appContext)
+        }
         binding = ActivityAssignedRouteBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
@@ -82,16 +99,18 @@ class AssignedRouteActivity : AppCompatActivity() {
             insets
         }
 
+        mapThemeMode = NightVisionHelper.resolveActiveMode(this)
         binding.assignedRouteMap.apply {
-            setTileSource(AthenaMapTileSources.openTopoMap)
             setMultiTouchControls(true)
             controller.setZoom(10.0)
             controller.setCenter(GeoPoint(51.238, 2.976))
         }
+        NightVisionHelper.applyToMapView(binding.assignedRouteMap, mapThemeMode)
         binding.routeBack.setOnClickListener { finish() }
         binding.recalculateRoute.setOnClickListener { calculateRoute() }
         binding.saveRoutePng.setOnClickListener { launchPngExport() }
         binding.startNavigation.setOnClickListener { launchNavigation() }
+        binding.btnCacheOfflineMap.setOnClickListener { startOfflineMapDownload() }
         binding.routeModeBicycle.isChecked = true
         binding.routeModeSelector.setOnCheckedStateChangeListener { _, checkedIds ->
             val newMode = if (R.id.route_mode_car in checkedIds) {
@@ -105,7 +124,7 @@ class AssignedRouteActivity : AppCompatActivity() {
                     R.string.route_title_format,
                     newMode.label.lowercase(Locale.getDefault())
                 )
-                if (blockGeometry.isNotEmpty() && !isCalculatingRoute) {
+                if (currentRoute != null && hasValidSelection() && !isCalculatingRoute) {
                     calculateRoute()
                 }
             }
@@ -126,16 +145,13 @@ class AssignedRouteActivity : AppCompatActivity() {
                             getString(R.string.route_need_home_settings)
                         )
                     val blocks = AssignedRouteGeometry.fromCodes(profile.assignedUtmBlocks)
-                    val requestedCodes = intent
-                        .getStringArrayListExtra(EXTRA_SELECTED_BLOCK_CODES)
-                        ?.toSet()
-                        ?: profile.assignedUtmBlocks
-                    val selectedCodes = requestedCodes intersect blocks
-                        .map { it.block.code }
-                        .toSet()
-                    require(selectedCodes.isNotEmpty()) {
+                    require(
+                        blocks.isNotEmpty() &&
+                            blocks.all { it.quadrantCenters.size == QUADRANTS_PER_UTM_BLOCK }
+                    ) {
                         getString(R.string.route_select_utm_settings)
                     }
+                    val selectedCodes = blocks.map { it.block.code }.toSet()
                     blocks.also {
                         val quadrants = blocks.flatMap { geometry ->
                             geometry.quadrantCenters.mapIndexed { index, point ->
@@ -155,29 +171,30 @@ class AssignedRouteActivity : AppCompatActivity() {
                     LoadedRouteData(
                         home = home,
                         blocks = blocks,
-                        selectedCodes = selectedCodes,
-                        userSelectedStandplaatsen = profile.assignedStandplaatsen
-                            .filter { it.source == "USER_SELECTED" }
-                            .associateBy { it.blockCode to it.quadrant }
+                        selectedCodes = selectedCodes
                     )
                 }
                 if (isFinishing || isDestroyed) return@launch
                 homeLocation = routeData.home
                 blockGeometry = routeData.blocks
-                userSelectedStandplaatsen = routeData.userSelectedStandplaatsen
                 selectedBlockCodes.clear()
                 selectedBlockCodes.addAll(routeData.selectedCodes)
                 renderBlockSelection()
                 drawAssignedBlocks()
-                ProjectDataJsonStore.syncAsync(applicationContext)
-                binding.routeStatus.text = getString(
-                    R.string.route_status_departure_format,
-                    selectedBlockCodes.size,
-                    blockGeometry.size
+                val validSelection = hasValidSelection()
+                binding.routeStatus.setText(
+                    if (validSelection) {
+                        R.string.route_select_blocks_instruction
+                    } else {
+                        R.string.route_select_min_one
+                    }
                 )
-                binding.recalculateRoute.isEnabled = true
+                binding.recalculateRoute.isEnabled = validSelection
+                binding.saveRoutePng.isEnabled = false
+                binding.startNavigation.isEnabled = false
+                binding.btnCacheOfflineMap.isEnabled =
+                    validSelection && tileDownloadJob?.isActive != true
                 progress.dismiss()
-                calculateRoute()
             } catch (error: Exception) {
                 android.util.Log.e("AssignedRouteActivity", "UTM-hokken voor route laden mislukt", error)
                 binding.routeStatus.text =
@@ -299,11 +316,24 @@ class AssignedRouteActivity : AppCompatActivity() {
         }
     }
 
+    private fun selectedBlocks(): List<AssignedBlockGeometry> =
+        blockGeometry.filter { it.block.code in selectedBlockCodes }
+
+    private fun selectedQuadrantCount(blocks: List<AssignedBlockGeometry> = selectedBlocks()): Int =
+        blocks.sumOf { it.quadrantCenters.size }
+
+    private fun hasValidSelection(blocks: List<AssignedBlockGeometry> = selectedBlocks()): Boolean =
+        blocks.isNotEmpty() &&
+            blocks.all { it.quadrantCenters.size == QUADRANTS_PER_UTM_BLOCK } &&
+            selectedQuadrantCount(blocks) >= QUADRANTS_PER_UTM_BLOCK
+
     private fun updateSelectionCount() {
+        val blocks = selectedBlocks()
         binding.routeSelectionCount.text = getString(
             R.string.route_selection_count_format,
-            selectedBlockCodes.size,
-            blockGeometry.size
+            blocks.size,
+            blockGeometry.size,
+            selectedQuadrantCount(blocks)
         )
     }
 
@@ -322,22 +352,27 @@ class AssignedRouteActivity : AppCompatActivity() {
             it is RouteLineOverlay || it is RoadStandplaatsOverlay
         }
         binding.assignedRouteMap.invalidate()
+        val validSelection = hasValidSelection()
         binding.routeStatus.setText(
-            if (selectedBlockCodes.isEmpty()) {
+            if (!validSelection) {
                 R.string.route_select_min_one
             } else {
                 R.string.route_selection_updated
             }
         )
-        binding.recalculateRoute.isEnabled =
-            selectedBlockCodes.isNotEmpty() && !isCalculatingRoute
+        binding.recalculateRoute.isEnabled = validSelection && !isCalculatingRoute
+        binding.btnCacheOfflineMap.isEnabled =
+            validSelection && tileDownloadJob?.isActive != true
         updateSelectionCount()
     }
 
     private fun calculateRoute() {
         if (blockGeometry.isEmpty()) return
-        if (selectedBlockCodes.isEmpty()) {
+        val routeBlocks = selectedBlocks()
+        if (!hasValidSelection(routeBlocks)) {
             binding.routeStatus.setText(R.string.route_select_min_one)
+            binding.recalculateRoute.isEnabled = false
+            binding.startNavigation.isEnabled = false
             return
         }
         val home = homeLocation
@@ -346,21 +381,9 @@ class AssignedRouteActivity : AppCompatActivity() {
             return
         }
         val routeMode = selectedRouteMode
-        val routeBlocks = blockGeometry.filter { it.block.code in selectedBlockCodes }
-        val stationIdentifiers = routeBlocks.flatMap { geometry ->
-            geometry.quadrantCenters.indices.map { index ->
-                geometry.block.code to (index + 1)
-            }
-        }
-        val manualStandplaatsenForRoute = userSelectedStandplaatsen
+        val expectedStationCount = selectedQuadrantCount(routeBlocks)
         val routePoints = listOf(GeoPoint(home.latitude, home.longitude)) +
-            routeBlocks.flatMap { geometry ->
-                geometry.quadrantCenters.mapIndexed { index, center ->
-                    manualStandplaatsenForRoute[geometry.block.code to (index + 1)]
-                        ?.let { GeoPoint(it.latitude, it.longitude) }
-                        ?: center
-                }
-            }
+            routeBlocks.flatMap(AssignedBlockGeometry::quadrantCenters)
         binding.recalculateRoute.isEnabled = false
         isCalculatingRoute = true
         binding.saveRoutePng.isEnabled = false
@@ -375,88 +398,21 @@ class AssignedRouteActivity : AppCompatActivity() {
         routeProgress = ProgressDialogHelper.show(this, getString(R.string.route_calculating_progress))
         lifecycleScope.launch {
             try {
-                val outcome = withContext(Dispatchers.IO) {
-                    val route = OsrmRouteService().calculate(routePoints, routeMode)
-                    check(route.snappedLocations.size == stationIdentifiers.size) {
+                val route = withContext(Dispatchers.IO) {
+                    val calculated = OsrmRouteService().calculate(routePoints, routeMode)
+                    check(calculated.snappedLocations.size == expectedStationCount) {
                         "De routeplanner heeft niet voor elke standplaats een locatie teruggegeven."
                     }
-                    val effectiveLocations = route.snappedLocations.mapIndexed { index, roadPoint ->
-                        val key = stationIdentifiers[index]
-                        manualStandplaatsenForRoute[key]?.let {
-                            GeoPoint(it.latitude, it.longitude)
-                        } ?: roadPoint
-                    }
-                    val effectiveRoute = route.copy(snappedLocations = effectiveLocations)
-                    val standplaatsen = effectiveLocations.mapIndexed { index, point ->
-                        val (blockCode, quadrant) = stationIdentifiers[index]
-                        AssignedStandplaats(
-                            blockCode = blockCode,
-                            quadrant = quadrant,
-                            latitude = point.latitude,
-                            longitude = point.longitude,
-                            source = if (manualStandplaatsenForRoute.containsKey(
-                                    blockCode to quadrant
-                                )
-                            ) {
-                                "USER_SELECTED"
-                            } else {
-                                "ROUTE"
-                            },
-                            updatedAtMillis = manualStandplaatsenForRoute[
-                                blockCode to quadrant
-                            ]?.updatedAtMillis ?: System.currentTimeMillis()
-                        )
-                    }
-                    val saveError = try {
-                        UserProfileStore.saveAssignedStandplaatsen(
-                            applicationContext,
-                            standplaatsen
-                        )
-                        null
-                    } catch (error: Exception) {
-                        error
-                    }
-                    RouteCalculationOutcome(effectiveRoute, saveError)
+                    OfflineMapCacheManager.saveCachedRoutePolyline(
+                        applicationContext,
+                        calculated.points,
+                        calculated.mode
+                    )
+                    calculated
                 }
                 if (routeMode != selectedRouteMode) return@launch
                 if (isFinishing || isDestroyed) return@launch
-                val navigationPlan = createNavigationRoutePlan(outcome.route)
-                if (navigationPlan != null) {
-                    try {
-                        withContext(Dispatchers.IO) {
-                            UserProfileStore.saveNavigationRoutePlan(
-                                applicationContext,
-                                navigationPlan
-                            )
-                        }
-                    } catch (error: Exception) {
-                        android.util.Log.e(
-                            "AssignedRouteActivity",
-                            "Navigatieplan na routeberekening opslaan mislukt",
-                            error
-                        )
-                        Toast.makeText(
-                            this@AssignedRouteActivity,
-                            getString(R.string.route_nav_prepare_failed),
-                            Toast.LENGTH_LONG
-                        ).show()
-                    }
-                }
-                displayRoute(outcome.route)
-                ProjectDataJsonStore.syncAsync(applicationContext)
-                outcome.standplaatsSaveError?.let { error ->
-                    android.util.Log.e(
-                        "AssignedRouteActivity",
-                        "Standplaatsen opslaan voor de overzichtskaart mislukt",
-                        error
-                    )
-                    Toast.makeText(
-                        this@AssignedRouteActivity,
-                        error.message
-                            ?: getString(R.string.route_standplaats_save_failed),
-                        Toast.LENGTH_LONG
-                    ).show()
-                }
+                displayRoute(route)
             } catch (error: Exception) {
                 android.util.Log.e(
                     "AssignedRouteActivity",
@@ -477,10 +433,10 @@ class AssignedRouteActivity : AppCompatActivity() {
                 routeProgress = null
                 isCalculatingRoute = false
                 if (!isFinishing && !isDestroyed) {
-                    if (routeMode != selectedRouteMode) {
+                    if (routeMode != selectedRouteMode && hasValidSelection()) {
                         calculateRoute()
                     } else {
-                        binding.recalculateRoute.isEnabled = selectedBlockCodes.isNotEmpty()
+                        binding.recalculateRoute.isEnabled = hasValidSelection()
                     }
                 }
             }
@@ -543,7 +499,7 @@ class AssignedRouteActivity : AppCompatActivity() {
             route.distanceMeters / 1000.0 / route.mode.averageSpeedKmh * 60.0
         ).toLong()
         val protocolSeconds = route.snappedLocations.size.toLong() *
-            ProtocolFragment.ESTIMATED_STATION_DURATION_SECONDS
+            ProtocolSessionController.ESTIMATED_STATION_DURATION_SECONDS
         val protocolMinutes = (protocolSeconds + 59L) / 60L
         val totalMinutes = travelMinutes + protocolMinutes
         return getString(
@@ -555,49 +511,32 @@ class AssignedRouteActivity : AppCompatActivity() {
 
     private fun launchNavigation() {
         val route = currentRoute ?: return
-        val routePlan = createNavigationRoutePlan(route)
+        val routePlan = createInMemoryNavigationPlan(route)
         if (routePlan == null) {
             Toast.makeText(this, getString(R.string.route_invalid_order), Toast.LENGTH_LONG).show()
             return
         }
         val targets = routePlan.targets
         val labels = targets.map { it.label }
-        binding.startNavigation.isEnabled = false
-        lifecycleScope.launch {
-            try {
-                withContext(Dispatchers.IO) {
-                    UserProfileStore.saveNavigationRoutePlan(applicationContext, routePlan)
-                }
-                startActivity(
-                    Intent(this@AssignedRouteActivity, NavigationActivity::class.java)
-                        .putExtra(NavigationActivity.EXTRA_MODE, routePlan.mode)
-                        .putExtra(
-                            NavigationActivity.EXTRA_TARGET_LATITUDES,
-                            targets.map { it.latitude }.toDoubleArray()
-                        )
-                        .putExtra(
-                            NavigationActivity.EXTRA_TARGET_LONGITUDES,
-                            targets.map { it.longitude }.toDoubleArray()
-                        )
-                        .putStringArrayListExtra(
-                            NavigationActivity.EXTRA_TARGET_LABELS,
-                            ArrayList(labels)
-                        )
+        startActivity(
+            Intent(this, NavigationActivity::class.java)
+                .putExtra(NavigationActivity.EXTRA_MODE, routePlan.mode)
+                .putExtra(
+                    NavigationActivity.EXTRA_TARGET_LATITUDES,
+                    targets.map { it.latitude }.toDoubleArray()
                 )
-            } catch (error: Exception) {
-                android.util.Log.e("AssignedRouteActivity", "Navigatieplan opslaan mislukt", error)
-                Toast.makeText(
-                    this@AssignedRouteActivity,
-                    error.message ?: getString(R.string.route_nav_start_failed),
-                    Toast.LENGTH_LONG
-                ).show()
-            } finally {
-                binding.startNavigation.isEnabled = true
-            }
-        }
+                .putExtra(
+                    NavigationActivity.EXTRA_TARGET_LONGITUDES,
+                    targets.map { it.longitude }.toDoubleArray()
+                )
+                .putStringArrayListExtra(
+                    NavigationActivity.EXTRA_TARGET_LABELS,
+                    ArrayList(labels)
+                )
+        )
     }
 
-    private fun createNavigationRoutePlan(route: CalculatedRoute): NavigationRoutePlan? {
+    private fun createInMemoryNavigationPlan(route: CalculatedRoute): InMemoryNavigationPlan? {
         val stationIdentifiers = blockGeometry
             .filter { it.block.code in selectedBlockCodes }
             .flatMap { geometry ->
@@ -628,18 +567,15 @@ class AssignedRouteActivity : AppCompatActivity() {
             return null
         }
         val navigationTargets = targets.indices.map { index ->
-            NavigationRouteTarget(
+            InMemoryNavigationTarget(
                 latitude = targets[index].latitude,
                 longitude = targets[index].longitude,
-                label = labels[index],
-                isHome = labels[index] == homeLabel
+                label = labels[index]
             )
         }
-        return NavigationRoutePlan(
+        return InMemoryNavigationPlan(
             mode = route.mode.name,
-            targets = navigationTargets,
-            nextTargetIndex = 0,
-            canResume = true
+            targets = navigationTargets
         )
     }
 
@@ -664,9 +600,9 @@ class AssignedRouteActivity : AppCompatActivity() {
     }
 
     private fun renderHighResolutionMap(map: MapView): Bitmap {
-        val pixelLimit = 12_000_000.0
+        val pixelLimit = 6_000_000.0
         val sourcePixels = map.width.toDouble() * map.height
-        val scale = minOf(3.0, sqrt(pixelLimit / sourcePixels)).coerceAtLeast(1.0)
+        val scale = minOf(2.0, sqrt(pixelLimit / sourcePixels)).coerceAtLeast(1.0)
         val width = (map.width * scale).toInt()
         val height = (map.height * scale).toInt()
         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
@@ -731,17 +667,149 @@ class AssignedRouteActivity : AppCompatActivity() {
         }
     }
 
+    private fun startOfflineMapDownload() {
+        if (tileDownloadJob?.isActive == true) return
+        val selectedBlocks = blockGeometry.filter { it.block.code in selectedBlockCodes }
+        if (selectedBlocks.isEmpty()) {
+            Toast.makeText(
+                this,
+                getString(R.string.route_cache_select_blocks_first),
+                Toast.LENGTH_LONG
+            ).show()
+            return
+        }
+
+        val density = resources.displayMetrics.density
+        val padding = (20 * density).toInt()
+        val statusView = TextView(this).apply {
+            text = getString(R.string.route_cache_preparing)
+            setTextColor(ContextCompat.getColor(this@AssignedRouteActivity, R.color.vt5_glass_title_text))
+            textSize = 15f
+        }
+        val progressBar = LinearProgressIndicator(this).apply {
+            isIndeterminate = true
+            setIndicatorColor(
+                ContextCompat.getColor(this@AssignedRouteActivity, R.color.vt5_glass_cyan_bright)
+            )
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply {
+                topMargin = (14 * density).toInt()
+            }
+        }
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(padding, padding, padding, padding)
+            addView(statusView)
+            addView(progressBar)
+        }
+
+        val dialog = AlertDialog.Builder(this)
+            .setTitle(R.string.route_cache_dialog_title)
+            .setView(container)
+            .setCancelable(false)
+            .setNegativeButton(R.string.action_cancel) { _, _ ->
+                tileDownloadJob?.cancel()
+            }
+            .create()
+        tileDownloadDialog?.dismiss()
+        tileDownloadDialog = dialog
+        dialog.show()
+        dialog.window?.setBackgroundDrawableResource(R.drawable.bg_vt5_glass_dialog)
+
+        binding.btnCacheOfflineMap.isEnabled = false
+        tileDownloadJob = lifecycleScope.launch {
+            try {
+                val result = OfflineMapCacheManager.downloadTilesForBlocks(
+                    context = applicationContext,
+                    mapView = binding.assignedRouteMap,
+                    blocks = selectedBlocks,
+                    zoomMin = 13,
+                    zoomMax = 16
+                ) { completed, total ->
+                    if (!isFinishing && !isDestroyed) {
+                        if (total > 0) {
+                            progressBar.isIndeterminate = false
+                            progressBar.max = total
+                            progressBar.progress = completed.coerceIn(0, total)
+                            statusView.text = getString(
+                                R.string.route_cache_progress_format,
+                                completed,
+                                total
+                            )
+                        }
+                    }
+                }
+                if (!isFinishing && !isDestroyed) {
+                    val message = if (result.failedTiles > 0) {
+                        getString(
+                            R.string.route_cache_completed_partial_format,
+                            result.downloadedTiles,
+                            result.alreadyCachedTiles,
+                            result.failedTiles
+                        )
+                    } else {
+                        getString(
+                            R.string.route_cache_completed_format,
+                            result.downloadedTiles,
+                            result.alreadyCachedTiles
+                        )
+                    }
+                    Toast.makeText(this@AssignedRouteActivity, message, Toast.LENGTH_LONG).show()
+                }
+            } catch (_: CancellationException) {
+                if (!isFinishing && !isDestroyed) {
+                    Toast.makeText(
+                        this@AssignedRouteActivity,
+                        getString(R.string.route_cache_cancelled),
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            } catch (error: Exception) {
+                android.util.Log.e("AssignedRouteActivity", "Offline kaart opslaan mislukt", error)
+                if (!isFinishing && !isDestroyed) {
+                    Toast.makeText(
+                        this@AssignedRouteActivity,
+                        error.message ?: getString(R.string.route_cache_failed),
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+            } finally {
+                if (tileDownloadDialog === dialog) {
+                    dialog.dismiss()
+                    tileDownloadDialog = null
+                }
+                tileDownloadJob = null
+                if (!isFinishing && !isDestroyed) {
+                    binding.btnCacheOfflineMap.isEnabled = selectedBlockCodes.isNotEmpty()
+                }
+            }
+        }
+    }
+
     override fun onResume() {
         super.onResume()
+        mapThemeMode = NightVisionHelper.resolveActiveMode(this)
+        NightVisionHelper.applyToMapView(binding.assignedRouteMap, mapThemeMode)
+        NightVisionHelper.applyWindowNightDimming(
+            window,
+            mapThemeMode == NightVisionHelper.MapThemeMode.RED_LIGHT
+        )
         binding.assignedRouteMap.onResume()
     }
 
     override fun onPause() {
+        NightVisionHelper.applyWindowNightDimming(window, false)
         binding.assignedRouteMap.onPause()
         super.onPause()
     }
 
     override fun onDestroy() {
+        NightVisionHelper.applyWindowNightDimming(window, false)
+        tileDownloadJob?.cancel()
+        tileDownloadDialog?.dismiss()
+        tileDownloadDialog = null
         routeProgress?.dismiss()
         pendingExport?.recycle()
         pendingExport = null

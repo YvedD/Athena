@@ -1,15 +1,24 @@
 package be.npmiddenkust.athena
 
+import android.annotation.SuppressLint
 import android.content.Context
+import android.net.Uri
+import android.os.SystemClock
 import android.util.Log
 import be.npmiddenkust.athena.data.FieldSurveyVisitEntity
 import be.npmiddenkust.athena.data.ObservationEntity
+import be.npmiddenkust.athena.data.SimultaneousLinkEntity
+import be.npmiddenkust.athena.data.StationVisitEntity
 import be.npmiddenkust.athena.data.SurveyDatabaseProvider
 import be.npmiddenkust.athena.data.SurveyRoundEntity
 import androidx.documentfile.provider.DocumentFile
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -18,11 +27,13 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.IOException
 import java.io.OutputStreamWriter
+import java.security.MessageDigest
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
 import java.util.UUID
+import kotlin.time.Duration.Companion.milliseconds
 
 internal object ProjectDataJsonStore {
     const val FILE_NAME = "athena-project-data.json"
@@ -30,60 +41,235 @@ internal object ProjectDataJsonStore {
     private const val BACKUP_FILE_NAME = "athena-project-data.backup"
     private const val MIME_TYPE = "application/json"
     private const val SCHEMA_NAME = "be.npmiddenkust.athena.project-data"
-    private const val SCHEMA_VERSION = 1
+    private const val SCHEMA_VERSION = 2
     private const val TAG = "ProjectDataJsonStore"
     private const val PREFERENCES = "project_data_json"
     private const val DATA_SET_ID = "data_set_id"
     private const val DATA_SET_CREATED_AT = "data_set_created_at"
+    private const val DEBOUNCE_DELAY_MS = 1_500L
+    private const val RESULTS_FOLDER_CACHE_TTL_MS = 5 * 60_000L
+    private const val HEX_CHARS = "0123456789abcdef"
 
+    private data class CachedResultsFolder(
+        val treeUri: Uri,
+        val folder: DocumentFile,
+        val cachedAtElapsedMs: Long
+    )
+
+    private class DocumentSnapshot(
+        val contentHash: String,
+        private val dataSetId: String,
+        private val createdAtIso: String,
+        private val updatedAtIso: String,
+        private val user: JSONObject,
+        private val survey: JSONObject
+    ) {
+        fun toPrettyJson(): String =
+            JSONObject()
+                .put("schema", SCHEMA_NAME)
+                .put("schemaVersion", SCHEMA_VERSION)
+                .put("dataSetId", dataSetId)
+                .put("createdAt", createdAtIso)
+                .put("updatedAt", updatedAtIso)
+                .put("user", user)
+                .put("survey", survey)
+                .toString(2)
+    }
+
+    private val stateLock = Any()
     private val syncMutex = Mutex()
     private val syncScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
+    private var pendingSyncJob: Job? = null
+    private var activeSyncJob: Job? = null
+    private var hasPendingSync: Boolean = false
+    @SuppressLint("StaticFieldLeak")
+    private var pendingContext: Context? = null
+
+    private var cachedResultsFolder: CachedResultsFolder? = null
+    private var lastWrittenTreeUri: Uri? = null
+    private var lastWrittenContentHash: String? = null
+
     fun syncAsync(context: Context) {
-        val appContext = context.applicationContext
-        syncScope.launch {
-            try {
-                syncIfAccessible(appContext)
-            } catch (error: Exception) {
-                Log.e(TAG, "Projectgegevens konden niet naar JSON worden gesynchroniseerd", error)
+        val appContext = context.applicationContext ?: context
+        synchronized(stateLock) {
+            pendingContext = appContext
+            hasPendingSync = true
+            pendingSyncJob?.cancel()
+            pendingSyncJob = syncScope.launch {
+                delay(DEBOUNCE_DELAY_MS.milliseconds)
+                val currentJob = currentCoroutineContext()[Job]
+                synchronized(stateLock) {
+                    if (pendingSyncJob === currentJob) {
+                        pendingSyncJob = null
+                        ensureActiveSyncLocked()
+                    }
+                }
+            }
+        }
+    }
+
+    suspend fun awaitPendingSync() {
+        while (true) {
+            val jobToJoin = synchronized(stateLock) {
+                pendingSyncJob?.cancel()
+                pendingSyncJob = null
+                if (activeSyncJob?.isActive == true) {
+                    activeSyncJob
+                } else if (hasPendingSync) {
+                    ensureActiveSyncLocked()
+                } else {
+                    null
+                }
+            }
+            if (jobToJoin == null) break
+            jobToJoin.join()
+        }
+        syncMutex.withLock { }
+    }
+
+    private fun ensureActiveSyncLocked(): Job? {
+        if (activeSyncJob?.isActive == true) {
+            return activeSyncJob
+        }
+        if (!hasPendingSync) {
+            return null
+        }
+        val job = syncScope.launch {
+            drainPendingSyncs()
+        }
+        activeSyncJob = job
+        return job
+    }
+
+    private suspend fun drainPendingSyncs() {
+        val selfJob = currentCoroutineContext()[Job]
+        try {
+            while (true) {
+                val contextToSync = synchronized(stateLock) {
+                    if (!hasPendingSync || (pendingSyncJob?.isActive == true)) {
+                        if (activeSyncJob === selfJob) {
+                            activeSyncJob = null
+                        }
+                        null
+                    } else {
+                        val ctx = pendingContext
+                        hasPendingSync = false
+                        pendingContext = null
+                        ctx
+                    }
+                } ?: break
+                try {
+                    syncIfAccessible(contextToSync)
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (error: Exception) {
+                    Log.e(TAG, "Projectgegevens konden niet naar JSON worden gesynchroniseerd", error)
+                }
+            }
+        } finally {
+            synchronized(stateLock) {
+                if (activeSyncJob === selfJob) {
+                    activeSyncJob = null
+                }
             }
         }
     }
 
     suspend fun syncIfAccessible(context: Context): Boolean = syncMutex.withLock {
         withContext(Dispatchers.IO) {
-            val appContext = context.applicationContext
-            if (!AthenaStorage.hasPersistedAccess(appContext) ||
-                !AthenaStorage.ensureStructure(appContext)
-            ) {
+            val appContext = context.applicationContext ?: context
+            if (!AthenaStorage.hasPersistedAccess(appContext)) {
+                invalidateCache()
                 return@withContext false
             }
-            val folder = AthenaStorage.folder(appContext, "results")
-                ?: throw IOException("De map Documents/Athena/results is niet beschikbaar.")
+            val treeUri = AthenaStorage.savedTreeUri(appContext)
+            if (treeUri == null) {
+                invalidateCache()
+                return@withContext false
+            }
+            val (folder, fromCache) = resolveResultsFolder(appContext, treeUri)
+                ?: return@withContext false
+
             val profile = UserProfileStore.read(appContext)
             val dao = SurveyDatabaseProvider.database(appContext).surveyDao()
             val rounds = dao.getAllSurveyRounds()
             val visits = dao.getAllFieldSurveyVisits()
+            val stationVisits = dao.getAllStationVisits()
             val observations = dao.getAllObservations()
-            val document = buildDocument(
+            val simultaneousLinks = dao.getAllSimultaneousLinks()
+            val snapshot = buildSnapshot(
                 appContext,
                 profile,
                 rounds,
                 visits,
-                observations
+                stationVisits,
+                observations,
+                simultaneousLinks
             )
-            writeDocument(appContext, folder, document.toString(2))
+            if (lastWrittenTreeUri == treeUri && lastWrittenContentHash == snapshot.contentHash) {
+                return@withContext true
+            }
+            val json = snapshot.toPrettyJson()
+            try {
+                writeDocument(appContext, folder, json)
+            } catch (error: IOException) {
+                if (!fromCache) throw error
+                invalidateCache()
+                val (freshFolder, _) = resolveResultsFolder(appContext, treeUri)
+                    ?: return@withContext false
+                writeDocument(appContext, freshFolder, json)
+            }
+            lastWrittenTreeUri = treeUri
+            lastWrittenContentHash = snapshot.contentHash
             true
         }
     }
 
-    private fun buildDocument(
+    private fun invalidateCache() {
+        cachedResultsFolder = null
+        lastWrittenTreeUri = null
+        lastWrittenContentHash = null
+    }
+
+    private fun resolveResultsFolder(context: Context, treeUri: Uri): Pair<DocumentFile, Boolean>? {
+        val nowElapsed = SystemClock.elapsedRealtime()
+        val cached = cachedResultsFolder
+        if (cached != null && cached.treeUri == treeUri) {
+            val withinTtl = (nowElapsed - cached.cachedAtElapsedMs) < RESULTS_FOLDER_CACHE_TTL_MS
+            if (withinTtl && cached.folder.exists()) {
+                return cached.folder to true
+            }
+            if (!cached.folder.exists()) {
+                invalidateCache()
+            }
+        } else if (cached != null) {
+            invalidateCache()
+        }
+
+        if (!AthenaStorage.ensureStructure(context)) {
+            cachedResultsFolder = null
+            return null
+        }
+        val folder = AthenaStorage.folder(context, "results")
+            ?: throw IOException("De map Documents/Athena/results is niet beschikbaar.")
+        cachedResultsFolder = CachedResultsFolder(
+            treeUri = treeUri,
+            folder = folder,
+            cachedAtElapsedMs = nowElapsed
+        )
+        return folder to false
+    }
+
+    private fun buildSnapshot(
         context: Context,
         profile: UserProfile,
         rounds: List<SurveyRoundEntity>,
         visits: List<FieldSurveyVisitEntity>,
-        observations: List<ObservationEntity>
-    ): JSONObject {
+        stationVisits: List<StationVisitEntity>,
+        observations: List<ObservationEntity>,
+        simultaneousLinks: List<SimultaneousLinkEntity>
+    ): DocumentSnapshot {
         val assignedBlocks = profile.assignedUtmBlocks
             .mapNotNull(UtmUtil::parseAssignedBlock)
             .distinctBy { it.code }
@@ -91,9 +277,9 @@ internal object ProjectDataJsonStore {
         val centers = profile.assignedQuadrants.associateBy {
             it.blockCode to it.quadrant
         }
-        val standplaatsen = profile.assignedStandplaatsen.associateBy {
-            it.blockCode to it.quadrant
-        }
+        val standplaatsen = profile.assignedStandplaatsen
+            .filterNot { it.source == "ROUTE" }
+            .associateBy { it.blockCode to it.quadrant }
         val quadrants = JSONArray()
         assignedBlocks.forEach { block ->
             (1..4).forEach { quadrantNumber ->
@@ -134,11 +320,22 @@ internal object ProjectDataJsonStore {
         rounds.forEach { roundsJson.put(surveyRoundJson(it)) }
         val visitsJson = JSONArray()
         visits.forEach { visitsJson.put(fieldVisitJson(it)) }
+        val stationVisitsJson = JSONArray()
+        stationVisits.forEach { stationVisitsJson.put(stationVisitJson(it)) }
+        val simultaneousLinksJson = JSONArray()
+        simultaneousLinks.forEach { simultaneousLinksJson.put(simultaneousLinkJson(it)) }
 
         val user = JSONObject()
             .put("fullName", profile.fullName)
             .put("email", profile.email)
             .put("phone", profile.phone)
+            .put("role", profile.role.name)
+            .put(
+                "coordinator",
+                JSONObject()
+                    .put("name", profile.coordinatorName)
+                    .put("email", profile.coordinatorEmail)
+            )
             .put(
                 "address",
                 JSONObject()
@@ -152,6 +349,7 @@ internal object ProjectDataJsonStore {
             .put("quadrants", quadrants)
             .put("surveyRounds", roundsJson)
             .put("fieldVisits", visitsJson)
+            .put("stationVisits", stationVisitsJson)
             .put(
                 "homeLocation",
                 profile.homeLocation?.let {
@@ -161,39 +359,39 @@ internal object ProjectDataJsonStore {
                 } ?: JSONObject.NULL
             )
             .put("observations", observationsJson)
-            .put(
-                "navigationRoute",
-                profile.navigationRoutePlan?.let { plan ->
-                    JSONObject()
-                        .put("mode", plan.mode)
-                        .put("nextTargetIndex", plan.nextTargetIndex)
-                        .put("canResume", plan.canResume)
-                        .put("targets", JSONArray().apply {
-                            plan.targets.forEach { target ->
-                                put(
-                                    JSONObject()
-                                        .put("label", target.label)
-                                        .put("isHome", target.isHome)
-                                        .put(
-                                            "location",
-                                            coordinateJson(target.latitude, target.longitude)
-                                        )
-                                )
-                            }
-                        })
-                } ?: JSONObject.NULL
-            )
+            .put("simultaneousLinks", simultaneousLinksJson)
 
         val now = System.currentTimeMillis()
         val (id, createdAt) = dataSetIdentity(context, now)
-        return JSONObject()
+        val createdAtIso = iso8601(createdAt)
+        val canonicalContent = JSONObject()
             .put("schema", SCHEMA_NAME)
             .put("schemaVersion", SCHEMA_VERSION)
             .put("dataSetId", id)
-            .put("createdAt", iso8601(createdAt))
-            .put("updatedAt", iso8601(now))
+            .put("createdAt", createdAtIso)
             .put("user", user)
             .put("survey", survey)
+            .toString()
+        return DocumentSnapshot(
+            contentHash = sha256Hex(canonicalContent),
+            dataSetId = id,
+            createdAtIso = createdAtIso,
+            updatedAtIso = iso8601(now),
+            user = user,
+            survey = survey
+        )
+    }
+
+    private fun sha256Hex(content: String): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+            .digest(content.toByteArray(Charsets.UTF_8))
+        return buildString(digest.size * 2) {
+            digest.forEach { byte ->
+                val unsigned = byte.toInt() and 0xFF
+                append(HEX_CHARS[unsigned ushr 4])
+                append(HEX_CHARS[unsigned and 0x0F])
+            }
+        }
     }
 
     private fun standplaatsJson(standplaats: AssignedStandplaats): JSONObject {
@@ -272,6 +470,14 @@ internal object ProjectDataJsonStore {
                     .put("moonPhase", observation.moonPhase)
             )
             .put("coordinateSource", observation.coordinateSource)
+            .put("stationUtmCode", observation.stationUtmCode)
+            .put("triggerPhase", observation.triggerPhase)
+            .put("responseLatencySeconds", observation.responseLatencySeconds)
+            .put("behaviorType", observation.behaviorType)
+            .put("individualCount", observation.individualCount)
+            .put("simultaneousGroupId", observation.simultaneousGroupId)
+            .put("windBeaufort", observation.windBeaufort)
+            .put("windSpeedMs", observation.windSpeedMs)
             .put("observedAt", iso8601(observation.observedAtMillis))
             .put("createdAt", iso8601(observation.createdAtMillis))
 
@@ -317,6 +523,56 @@ internal object ProjectDataJsonStore {
             )
             .put("startedAt", iso8601(visit.startedAtMillis))
             .put("createdAt", iso8601(visit.createdAtMillis))
+
+    private fun stationVisitJson(visit: StationVisitEntity): JSONObject =
+        JSONObject()
+            .put("id", visit.id)
+            .put("visitId", visit.visitId ?: JSONObject.NULL)
+            .put("surveyYear", visit.surveyYear)
+            .put("roundNumber", visit.roundNumber)
+            .put("utmCode", visit.utmCode)
+            .put("quadrant", visit.quadrant)
+            .put("surveyDate", visit.surveyDate)
+            .put("location", coordinateJson(visit.latitude, visit.longitude))
+            .put(
+                "startedAt",
+                if (visit.startedAtMillis > 0) iso8601(visit.startedAtMillis) else JSONObject.NULL
+            )
+            .put(
+                "endedAt",
+                if (visit.endedAtMillis > 0) iso8601(visit.endedAtMillis) else JSONObject.NULL
+            )
+            .put("playbackDurationSeconds", visit.playbackDurationSeconds)
+            .put("outcome", visit.outcome)
+            .put(
+                "weather",
+                JSONObject()
+                    .put("temperatureC", visit.temperatureC)
+                    .put("precipitation", visit.precipitation)
+                    .put("cloudCover", visit.cloudCover)
+                    .put("wind", visit.wind)
+                    .put("windBeaufort", visit.windBeaufort)
+                    .put("windSpeedMs", visit.windSpeedMs)
+                    .put("moonPhase", visit.moonPhase)
+            )
+            .put("notes", visit.notes)
+            .put("createdAt", iso8601(visit.createdAtMillis))
+
+    private fun simultaneousLinkJson(link: SimultaneousLinkEntity): JSONObject =
+        JSONObject()
+            .put("id", link.id)
+            .put("simultaneousGroupId", link.simultaneousGroupId)
+            .put("visitId", link.visitId ?: JSONObject.NULL)
+            .put("fromObservationId", link.fromObservationId)
+            .put("toObservationId", link.toObservationId)
+            .put("fromLocation", coordinateJson(link.fromLatitude, link.fromLongitude))
+            .put("toLocation", coordinateJson(link.toLatitude, link.toLongitude))
+            .put("distanceMeters", link.distanceMeters)
+            .put(
+                "linkStyle",
+                link.linkStyle.ifBlank { SimultaneousLinkEntity.STYLE_GREEN_DASHED_ARROW }
+            )
+            .put("createdAt", iso8601(link.createdAtMillis))
 
     private fun coordinateJson(latitude: Double, longitude: Double): JSONObject =
         JSONObject()

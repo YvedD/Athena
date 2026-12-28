@@ -2,9 +2,11 @@ package be.npmiddenkust.athena
 
 import android.Manifest
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.DashPathEffect
 import android.graphics.Paint
 import android.graphics.Point
 import android.location.Location
@@ -13,6 +15,7 @@ import android.location.LocationManager
 import android.os.Bundle
 import android.speech.tts.TextToSpeech
 import android.util.Log
+import android.view.View
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
@@ -24,12 +27,16 @@ import be.npmiddenkust.athena.databinding.ActivityNavigationBinding
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import org.osmdroid.config.Configuration
 import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.MapView
 import org.osmdroid.views.overlay.Overlay
 import org.osmdroid.views.overlay.Polyline
 import java.util.Locale
+import kotlin.math.atan2
+import kotlin.math.cos
+import kotlin.math.roundToInt
+import kotlin.math.sin
+import kotlin.math.sqrt
 
 class NavigationActivity : AppCompatActivity(), LocationListener {
     companion object {
@@ -41,6 +48,7 @@ class NavigationActivity : AppCompatActivity(), LocationListener {
         private const val ARRIVAL_RADIUS_METERS = 30.0
         private const val OFF_ROUTE_RADIUS_METERS = 75.0
         private const val REROUTE_COOLDOWN_MILLIS = 10_000L
+        private const val OFFLINE_RETRY_COOLDOWN_MILLIS = 30_000L
     }
 
     private data class NavigationTarget(val point: GeoPoint, val label: String)
@@ -51,6 +59,7 @@ class NavigationActivity : AppCompatActivity(), LocationListener {
     private lateinit var routeMode: RouteMode
     private lateinit var targets: List<NavigationTarget>
     private val markerOverlay = NavigationMarkersOverlay()
+    private val distanceResult = FloatArray(1)
     private var currentTargetIndex = 0
     private var activeLeg: NavigationLeg? = null
     private var routeOverlay: Polyline? = null
@@ -65,6 +74,12 @@ class NavigationActivity : AppCompatActivity(), LocationListener {
     private var textToSpeech: TextToSpeech? = null
     private var speechReady = false
     private var isNavigationConfigured = false
+    private var awaitingProtocolAtTarget = false
+    private var isOfflineFallbackActive = false
+    private var offlineFallbackToastShown = false
+    private var cachedFullRoutePoints: List<GeoPoint> = emptyList()
+    private var mapThemeMode: NightVisionHelper.MapThemeMode = NightVisionHelper.MapThemeMode.DAY
+    private var isSyncingRedLightChip = false
 
     private val locationPermissionLauncher =
         registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { results ->
@@ -80,7 +95,28 @@ class NavigationActivity : AppCompatActivity(), LocationListener {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        Configuration.getInstance().userAgentValue = "${packageName}/Athena-Android"
+        val appContext = applicationContext
+        OfflineMapCacheManager.applyConfigurationDefaults(appContext)
+        lifecycleScope.launch(Dispatchers.IO) {
+            OfflineMapCacheManager.configure(appContext)
+            val loadedPolyline = OfflineMapCacheManager.loadCachedRoutePolyline(appContext)
+            withContext(Dispatchers.Main) {
+                if (!isFinishing && !isDestroyed) {
+                    cachedFullRoutePoints = loadedPolyline
+                    if (isOfflineFallbackActive && !awaitingProtocolAtTarget) {
+                        val location = currentLocation
+                        val target = if (::targets.isInitialized) {
+                            targets.getOrNull(currentTargetIndex)
+                        } else {
+                            null
+                        }
+                        if (location != null && target != null) {
+                            updateOfflineFallbackGuidance(location, target)
+                        }
+                    }
+                }
+            }
+        }
         binding = ActivityNavigationBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
@@ -90,59 +126,46 @@ class NavigationActivity : AppCompatActivity(), LocationListener {
             insets
         }
 
+        mapThemeMode = NightVisionHelper.resolveActiveMode(this)
+        syncRedLightChip()
+        applyNavigationMapTheme()
+        binding.chipNavRedLight.setOnCheckedChangeListener { _, isChecked ->
+            if (isSyncingRedLightChip) return@setOnCheckedChangeListener
+            val targetMode = if (isChecked) {
+                NightVisionHelper.MapThemeMode.RED_LIGHT
+            } else {
+                NightVisionHelper.resolveModeAfterDisablingRedLight(this)
+            }
+            mapThemeMode = targetMode
+            NightVisionHelper.setUserSelectedMode(this, targetMode)
+            syncRedLightChip()
+            applyNavigationMapTheme()
+        }
+
         locationManager = getSystemService(Context.LOCATION_SERVICE) as LocationManager
         val latitudes = intent.getDoubleArrayExtra(EXTRA_TARGET_LATITUDES)
         val longitudes = intent.getDoubleArrayExtra(EXTRA_TARGET_LONGITUDES)
         val labels = intent.getStringArrayListExtra(EXTRA_TARGET_LABELS)
-        if (latitudes != null || longitudes != null || labels != null) {
-            if (latitudes == null || longitudes == null || labels == null ||
-                !configureNavigation(
-                    intent.getStringExtra(EXTRA_MODE).orEmpty(),
-                    latitudes.toList(),
-                    longitudes.toList(),
-                    labels,
-                    0
-                )
-            ) {
-                Toast.makeText(this, getString(R.string.nav_invalid_points), Toast.LENGTH_LONG).show()
-                finish()
-                return
-            }
-        } else {
-            lifecycleScope.launch {
-                try {
-                    val plan = withContext(Dispatchers.IO) {
-                        UserProfileStore.readNavigationRoutePlan(applicationContext)
-                    }
-                    if (plan == null || !plan.canResume ||
-                        plan.nextTargetIndex >= plan.targets.size ||
-                        !configureNavigation(
-                            plan.mode,
-                            plan.targets.map { it.latitude },
-                            plan.targets.map { it.longitude },
-                            ArrayList(plan.targets.map { it.label }),
-                            plan.nextTargetIndex
-                        )
-                    ) {
-                        Toast.makeText(
-                            this@NavigationActivity,
-                            getString(R.string.nav_no_next_station),
-                            Toast.LENGTH_LONG
-                        ).show()
-                        finish()
-                    }
-                } catch (error: Exception) {
-                    Log.e(TAG, "Opgeslagen navigatieroute laden mislukt", error)
-                    Toast.makeText(
-                        this@NavigationActivity,
-                        error.message ?: getString(R.string.nav_load_failed),
-                        Toast.LENGTH_LONG
-                    ).show()
-                    finish()
-                }
-            }
+        if (latitudes == null || longitudes == null || labels == null ||
+            !configureNavigation(
+                intent.getStringExtra(EXTRA_MODE).orEmpty(),
+                latitudes.toList(),
+                longitudes.toList(),
+                labels
+            )
+        ) {
+            Toast.makeText(this, getString(R.string.nav_invalid_points), Toast.LENGTH_LONG).show()
+            finish()
+            return
         }
-        binding.stopNavigation.setOnClickListener { finish() }
+        binding.btnSkipToNextStation.setOnClickListener { skipToNextTarget() }
+        binding.stopNavigation.setOnClickListener {
+            val intent = Intent(this, StartActivity::class.java).apply {
+                addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            }
+            startActivity(intent)
+            finish()
+        }
         textToSpeech = TextToSpeech(this) { status ->
             if (isFinishing || isDestroyed) return@TextToSpeech
             if (status == TextToSpeech.SUCCESS) {
@@ -171,21 +194,46 @@ class NavigationActivity : AppCompatActivity(), LocationListener {
 
     override fun onResume() {
         super.onResume()
+        mapThemeMode = NightVisionHelper.resolveActiveMode(this)
+        syncRedLightChip()
+        applyNavigationMapTheme()
         binding.navigationMap.onResume()
         if (isNavigationConfigured) startLocationUpdates()
+    }
+
+    private fun syncRedLightChip() {
+        isSyncingRedLightChip = true
+        binding.chipNavRedLight.isChecked = mapThemeMode == NightVisionHelper.MapThemeMode.RED_LIGHT
+        isSyncingRedLightChip = false
+    }
+
+    private fun routeLineColor(): Int = ContextCompat.getColor(
+        this,
+        if (mapThemeMode == NightVisionHelper.MapThemeMode.RED_LIGHT) {
+            R.color.map_navigation_route_line_red_light
+        } else {
+            R.color.map_navigation_route_line
+        }
+    )
+
+    private fun applyNavigationMapTheme() {
+        val redLight = mapThemeMode == NightVisionHelper.MapThemeMode.RED_LIGHT
+        NightVisionHelper.applyToMapView(binding.navigationMap, mapThemeMode)
+        routeOverlay?.outlinePaint?.color = routeLineColor()
+        markerOverlay.updateTheme(redLight)
+        NightVisionHelper.applyWindowNightDimming(window, redLight)
+        binding.navigationMap.invalidate()
     }
 
     private fun configureNavigation(
         modeName: String,
         latitudes: List<Double>,
         longitudes: List<Double>,
-        labels: List<String>,
-        nextTargetIndex: Int
+        labels: List<String>
     ): Boolean {
         val mode = RouteMode.values().firstOrNull { it.name == modeName } ?: return false
         if (latitudes.size < 2 || latitudes.size != longitudes.size ||
             latitudes.size != labels.size ||
-            nextTargetIndex !in 0 until latitudes.size ||
             latitudes.any { !it.isFinite() || it !in -90.0..90.0 } ||
             longitudes.any { !it.isFinite() || it !in -180.0..180.0 } ||
             labels.any { it.isBlank() }
@@ -195,15 +243,19 @@ class NavigationActivity : AppCompatActivity(), LocationListener {
         targets = latitudes.indices.map { index ->
             NavigationTarget(GeoPoint(latitudes[index], longitudes[index]), labels[index])
         }
-        currentTargetIndex = nextTargetIndex
+        currentTargetIndex = 0
+        awaitingProtocolAtTarget = false
+        setArrivalActionsVisible(false)
         binding.navigationMode.text = getString(R.string.nav_mode_header_format, routeMode.label)
         binding.navigationMap.apply {
-            setTileSource(AthenaMapTileSources.openTopoMap)
             setMultiTouchControls(true)
             controller.setZoom(12.0)
             controller.setCenter(targets[currentTargetIndex].point)
-            overlays.add(markerOverlay)
+            if (markerOverlay !in overlays) {
+                overlays.add(markerOverlay)
+            }
         }
+        applyNavigationMapTheme()
         isNavigationConfigured = true
         if (lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) {
             startLocationUpdates()
@@ -248,7 +300,7 @@ class NavigationActivity : AppCompatActivity(), LocationListener {
         if (!requested) {
             binding.navigationInstruction.setText(R.string.nav_no_location_source)
             binding.navigationStatus.setText(R.string.nav_enable_gps)
-        } else {
+        } else if (!awaitingProtocolAtTarget && currentTargetIndex < targets.size) {
             binding.navigationInstruction.setText(R.string.nav_waiting_gps)
             binding.navigationStatus.setText(R.string.nav_preparing_route)
         }
@@ -264,6 +316,11 @@ class NavigationActivity : AppCompatActivity(), LocationListener {
         }
         binding.navigationMap.controller.animateTo(point)
 
+        if (awaitingProtocolAtTarget) {
+            binding.navigationMap.invalidate()
+            return
+        }
+
         val target = targets.getOrNull(currentTargetIndex) ?: return
         markerOverlay.setTarget(target.point)
         val distanceToTarget = distanceMeters(point, target.point)
@@ -276,6 +333,13 @@ class NavigationActivity : AppCompatActivity(), LocationListener {
 
         val leg = activeLeg
         if (leg == null) {
+            if (isOfflineFallbackActive) {
+                updateOfflineFallbackGuidance(point, target)
+                if (!isLoadingLeg && System.currentTimeMillis() >= nextRetryAtMillis) {
+                    requestLeg(point, currentTargetIndex)
+                }
+                return
+            }
             if (!isLoadingLeg && System.currentTimeMillis() >= nextRetryAtMillis) {
                 requestLeg(point, currentTargetIndex)
             }
@@ -422,14 +486,57 @@ class NavigationActivity : AppCompatActivity(), LocationListener {
     private fun arriveAtTarget(location: GeoPoint) {
         val arrived = targets[currentTargetIndex]
         val isHome = arrived.label == getString(R.string.home_label)
-        speak(
-            getString(
-                if (isHome) R.string.nav_speech_arrived_home else R.string.nav_speech_arrived_station
-            )
-        )
-        currentTargetIndex++
-        persistNavigationProgress()
         activeLeg = null
+        isOfflineFallbackActive = false
+        offlineFallbackToastShown = false
+        nextInstructionIndex = -1
+        lastSpokenInstructionIndex = -1
+        routeOverlay?.let(binding.navigationMap.overlays::remove)
+        routeOverlay = null
+
+        if (isHome) {
+            awaitingProtocolAtTarget = false
+            setArrivalActionsVisible(false)
+            speak(getString(R.string.nav_speech_arrived_home))
+            currentTargetIndex++
+
+            if (currentTargetIndex >= targets.size) {
+                binding.navigationInstruction.setText(R.string.nav_completed_title)
+                binding.navigationNextStation.setText(R.string.nav_completed_home)
+                binding.navigationStatus.setText(R.string.nav_completed_status)
+                markerOverlay.setTarget(null)
+                binding.navigationMap.invalidate()
+                return
+            }
+
+            val nextTarget = targets[currentTargetIndex]
+            markerOverlay.setTarget(nextTarget.point)
+            binding.navigationInstruction.setText(R.string.nav_station_reached_title)
+            binding.navigationNextStation.text = getString(R.string.nav_next_destination_format, nextTarget.label)
+            binding.navigationStatus.setText(R.string.nav_calculating_next)
+            requestLeg(location, currentTargetIndex)
+            return
+        }
+
+        awaitingProtocolAtTarget = true
+        speak(getString(R.string.nav_speech_arrived_station))
+        markerOverlay.setTarget(arrived.point)
+        binding.navigationInstruction.setText(R.string.nav_station_reached_title)
+        binding.navigationNextStation.text = arrived.label
+        binding.navigationStatus.setText(R.string.nav_informative_waypoint_reached_status)
+        setArrivalActionsVisible(true)
+        binding.navigationMap.invalidate()
+    }
+
+    private fun skipToNextTarget() {
+        if (!::targets.isInitialized || currentTargetIndex !in targets.indices) return
+        val previousPoint = targets[currentTargetIndex].point
+        awaitingProtocolAtTarget = false
+        setArrivalActionsVisible(false)
+        currentTargetIndex++
+        activeLeg = null
+        isOfflineFallbackActive = false
+        offlineFallbackToastShown = false
         nextInstructionIndex = -1
         lastSpokenInstructionIndex = -1
         routeOverlay?.let(binding.navigationMap.overlays::remove)
@@ -446,27 +553,19 @@ class NavigationActivity : AppCompatActivity(), LocationListener {
 
         val nextTarget = targets[currentTargetIndex]
         markerOverlay.setTarget(nextTarget.point)
-        binding.navigationInstruction.setText(R.string.nav_station_reached_title)
+        binding.navigationInstruction.setText(R.string.nav_station_skipped_title)
         binding.navigationNextStation.text = getString(R.string.nav_next_destination_format, nextTarget.label)
         binding.navigationStatus.setText(R.string.nav_calculating_next)
-        requestLeg(location, currentTargetIndex)
+        binding.navigationMap.invalidate()
+        requestLeg(currentLocation ?: previousPoint, currentTargetIndex)
     }
 
-    private fun persistNavigationProgress() {
-        if (!::routeMode.isInitialized || !::targets.isInitialized) return
-        val nextTargetIndex = currentTargetIndex
-        lifecycleScope.launch {
-            try {
-                withContext(Dispatchers.IO) {
-                    UserProfileStore.updateNavigationProgress(
-                        applicationContext,
-                        nextTargetIndex
-                    )
-                }
-                ProjectDataJsonStore.syncAsync(applicationContext)
-            } catch (error: Exception) {
-                Log.e(TAG, "Navigatievoortgang opslaan mislukt", error)
-            }
+    private fun setArrivalActionsVisible(visible: Boolean) {
+        val hasNextTarget = ::targets.isInitialized && currentTargetIndex + 1 < targets.size
+        binding.btnSkipToNextStation.visibility = if (visible && hasNextTarget) {
+            View.VISIBLE
+        } else {
+            View.GONE
         }
     }
 
@@ -480,16 +579,19 @@ class NavigationActivity : AppCompatActivity(), LocationListener {
                 val leg = withContext(Dispatchers.IO) {
                     OsrmRouteService().calculateNavigationLeg(origin, destination, currentMode)
                 }
-                if (isFinishing || isDestroyed || targetIndex != currentTargetIndex) return@launch
+                if (isFinishing || isDestroyed || targetIndex != currentTargetIndex || awaitingProtocolAtTarget) {
+                    return@launch
+                }
                 nextRetryAtMillis = 0L
+                isOfflineFallbackActive = false
+                offlineFallbackToastShown = false
                 activeLeg = leg
                 nextInstructionIndex = -1
                 lastSpokenInstructionIndex = -1
                 routeOverlay?.let(binding.navigationMap.overlays::remove)
                 routeOverlay = Polyline(binding.navigationMap).apply {
                     setPoints(leg.points)
-                    outlinePaint.color =
-                        ContextCompat.getColor(this@NavigationActivity, R.color.vt5_purple)
+                    outlinePaint.color = routeLineColor()
                     outlinePaint.strokeWidth = 3f * resources.displayMetrics.density
                     outlinePaint.strokeCap = Paint.Cap.ROUND
                     outlinePaint.strokeJoin = Paint.Join.ROUND
@@ -507,17 +609,23 @@ class NavigationActivity : AppCompatActivity(), LocationListener {
                     )
                 }
             } catch (error: Exception) {
-                Log.e(TAG, "Navigatieroute naar ${targets[targetIndex].label} berekenen mislukt", error)
-                if (!isFinishing && !isDestroyed) {
-                    nextRetryAtMillis = System.currentTimeMillis() + 15_000L
-                    binding.navigationInstruction.setText(R.string.nav_leg_failed_title)
-                    binding.navigationStatus.text =
-                        error.message ?: getString(R.string.nav_leg_failed_retry)
-                    Toast.makeText(
-                        this@NavigationActivity,
-                        binding.navigationStatus.text,
-                        Toast.LENGTH_LONG
-                    ).show()
+                Log.w(TAG, "Online OSRM-navigatie naar ${targets[targetIndex].label} niet beschikbaar; offline fallback actief", error)
+                if (!isFinishing && !isDestroyed &&
+                    targetIndex == currentTargetIndex &&
+                    !awaitingProtocolAtTarget
+                ) {
+                    nextRetryAtMillis = System.currentTimeMillis() + OFFLINE_RETRY_COOLDOWN_MILLIS
+                    isOfflineFallbackActive = true
+                    val liveLocation = currentLocation ?: origin
+                    updateOfflineFallbackGuidance(liveLocation, targets[targetIndex])
+                    if (!offlineFallbackToastShown) {
+                        offlineFallbackToastShown = true
+                        Toast.makeText(
+                            this@NavigationActivity,
+                            getString(R.string.nav_offline_mode_status),
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
                 }
             } finally {
                 isLoadingLeg = false
@@ -525,34 +633,144 @@ class NavigationActivity : AppCompatActivity(), LocationListener {
         }
     }
 
+    private fun updateOfflineFallbackGuidance(location: GeoPoint, target: NavigationTarget) {
+        val fallbackPoints = OfflineMapCacheManager.extractCachedLegPoints(
+            cachedFullRoutePoints,
+            location,
+            target.point
+        )
+        val isDirectLine = fallbackPoints.size <= 2
+        val density = resources.displayMetrics.density
+
+        routeOverlay?.let(binding.navigationMap.overlays::remove)
+        routeOverlay = Polyline(binding.navigationMap).apply {
+            setPoints(fallbackPoints)
+            outlinePaint.color = routeLineColor()
+            outlinePaint.strokeWidth = 3f * density
+            outlinePaint.strokeCap = Paint.Cap.ROUND
+            outlinePaint.strokeJoin = Paint.Join.ROUND
+            if (isDirectLine) {
+                outlinePaint.pathEffect = DashPathEffect(
+                    floatArrayOf(10f * density, 7f * density),
+                    0f
+                )
+            }
+        }
+        binding.navigationMap.overlays.remove(markerOverlay)
+        binding.navigationMap.overlays.add(routeOverlay)
+        binding.navigationMap.overlays.add(markerOverlay)
+        markerOverlay.setTarget(target.point)
+        binding.navigationMap.invalidate()
+
+        val distanceToTarget = distanceMeters(location, target.point)
+        val bearingDegrees = initialBearingDegrees(location, target.point)
+        val roundedBearing = bearingDegrees.roundToInt() % 360
+        val cardinal = cardinalDirectionLabel(bearingDegrees)
+        val targetType = if (target.label == getString(R.string.home_label)) {
+            getString(R.string.nav_back_to)
+        } else {
+            getString(R.string.nav_next_station_prefix)
+        }
+
+        binding.navigationInstruction.text = getString(
+            if (isDirectLine) {
+                R.string.nav_offline_instruction_format
+            } else {
+                R.string.nav_offline_route_instruction_format
+            },
+            cardinal,
+            roundedBearing,
+            formatDistance(distanceToTarget)
+        )
+        binding.navigationNextStation.text = getString(
+            R.string.nav_next_target_distance_format,
+            targetType,
+            target.label,
+            formatDistance(distanceToTarget)
+        )
+        binding.navigationStatus.setText(R.string.nav_offline_mode_status)
+    }
+
+    private fun initialBearingDegrees(from: GeoPoint, to: GeoPoint): Double {
+        val lat1 = Math.toRadians(from.latitude)
+        val lat2 = Math.toRadians(to.latitude)
+        val deltaLon = Math.toRadians(to.longitude - from.longitude)
+        val y = sin(deltaLon) * cos(lat2)
+        val x = cos(lat1) * sin(lat2) - sin(lat1) * cos(lat2) * cos(deltaLon)
+        val degrees = Math.toDegrees(atan2(y, x))
+        return (degrees + 360.0) % 360.0
+    }
+
+    private fun cardinalDirectionLabel(bearingDegrees: Double): String {
+        val index = (((bearingDegrees + 22.5) % 360.0) / 45.0).toInt().coerceIn(0, 7)
+        val resId = when (index) {
+            0 -> R.string.nav_cardinal_n
+            1 -> R.string.nav_cardinal_ne
+            2 -> R.string.nav_cardinal_e
+            3 -> R.string.nav_cardinal_se
+            4 -> R.string.nav_cardinal_s
+            5 -> R.string.nav_cardinal_sw
+            6 -> R.string.nav_cardinal_w
+            else -> R.string.nav_cardinal_nw
+        }
+        return getString(resId)
+    }
+
     private fun routeProgress(location: GeoPoint, points: List<GeoPoint>): RouteProgress {
         if (points.size < 2) return RouteProgress(0.0, Double.POSITIVE_INFINITY)
-        var distanceAlong = 0.0
+        val metersPerDegLat = 111_320.0
+        val metersPerDegLon = 111_320.0 * cos(Math.toRadians(location.latitude))
+        val originLat = location.latitude
+        val originLon = location.longitude
+
+        var accumulated = 0.0
         var nearestDistance = Double.POSITIVE_INFINITY
         var nearestProgress = 0.0
-        for (index in points.indices) {
-            val distanceToPoint = distanceMeters(location, points[index])
-            if (distanceToPoint < nearestDistance) {
-                nearestDistance = distanceToPoint
-                nearestProgress = distanceAlong
+
+        var ax = (points[0].longitude - originLon) * metersPerDegLon
+        var ay = (points[0].latitude - originLat) * metersPerDegLat
+
+        for (index in 0 until points.lastIndex) {
+            val next = points[index + 1]
+            val bx = (next.longitude - originLon) * metersPerDegLon
+            val by = (next.latitude - originLat) * metersPerDegLat
+
+            val abx = bx - ax
+            val aby = by - ay
+            val abLenSq = abx * abx + aby * aby
+            val segmentLength = sqrt(abLenSq)
+
+            val t = if (abLenSq > 0.0) {
+                ((-ax * abx - ay * aby) / abLenSq).coerceIn(0.0, 1.0)
+            } else {
+                0.0
             }
-            if (index < points.lastIndex) {
-                distanceAlong += distanceMeters(points[index], points[index + 1])
+
+            val projX = ax + t * abx
+            val projY = ay + t * aby
+            val distanceToSegment = sqrt(projX * projX + projY * projY)
+
+            if (distanceToSegment < nearestDistance) {
+                nearestDistance = distanceToSegment
+                nearestProgress = accumulated + t * segmentLength
             }
+
+            accumulated += segmentLength
+            ax = bx
+            ay = by
         }
         return RouteProgress(nearestProgress, nearestDistance)
     }
 
     private fun distanceMeters(from: GeoPoint, to: GeoPoint): Double {
-        val result = FloatArray(1)
         Location.distanceBetween(
             from.latitude,
             from.longitude,
             to.latitude,
             to.longitude,
-            result
+            distanceResult
         )
-        return result[0].toDouble()
+        return distanceResult[0].toDouble()
     }
 
     private fun formatDistance(meters: Double): String =
@@ -576,6 +794,7 @@ class NavigationActivity : AppCompatActivity(), LocationListener {
     }
 
     override fun onPause() {
+        NightVisionHelper.applyWindowNightDimming(window, false)
         if (hasLocationUpdates) {
             locationManager.removeUpdates(this)
             hasLocationUpdates = false
@@ -585,6 +804,7 @@ class NavigationActivity : AppCompatActivity(), LocationListener {
     }
 
     override fun onDestroy() {
+        NightVisionHelper.applyWindowNightDimming(window, false)
         textToSpeech?.stop()
         textToSpeech?.shutdown()
         window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -606,6 +826,27 @@ class NavigationActivity : AppCompatActivity(), LocationListener {
         private val outlinePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.WHITE
             style = Paint.Style.STROKE
+        }
+
+        fun updateTheme(isRedLight: Boolean) {
+            if (isRedLight) {
+                currentPaint.color = ContextCompat.getColor(
+                    this@NavigationActivity,
+                    R.color.map_navigation_current_red_light
+                )
+                targetPaint.color = ContextCompat.getColor(
+                    this@NavigationActivity,
+                    R.color.map_navigation_target_red_light
+                )
+                outlinePaint.color = ContextCompat.getColor(
+                    this@NavigationActivity,
+                    R.color.map_navigation_outline_red_light
+                )
+            } else {
+                currentPaint.color = Color.rgb(0, 130, 255)
+                targetPaint.color = Color.RED
+                outlinePaint.color = Color.WHITE
+            }
         }
 
         fun setCurrentLocation(point: GeoPoint) {

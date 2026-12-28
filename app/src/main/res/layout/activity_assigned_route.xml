@@ -132,6 +132,15 @@
                 android:textSize="12sp" />
 
             <TextView
+                android:id="@+id/route_informative_disclaimer"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text="@string/route_informative_disclaimer"
+                android:textColor="@color/vt5_glass_subtitle_text"
+                android:textSize="11sp" />
+
+            <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="4dp"
@@ -185,5 +194,14 @@
             android:enabled="false"
             android:text="@string/route_save_png" />
         </LinearLayout>
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btn_cache_offline_map"
+            style="@style/Widget.VT5.Button.Outlined"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:enabled="false"
+            android:text="@string/route_cache_offline_map" />
     </LinearLayout>
 </FrameLayout>

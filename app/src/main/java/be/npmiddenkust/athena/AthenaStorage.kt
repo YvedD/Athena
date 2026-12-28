@@ -6,6 +6,8 @@ import android.net.Uri
 import android.provider.DocumentsContract
 import androidx.core.content.edit
 import androidx.documentfile.provider.DocumentFile
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * Beheert de SAF-mapstructuur Documents/Athena/{sounds,maps,...}.
@@ -41,6 +43,18 @@ object AthenaStorage {
             )
         }
 
+    /** Main-safe controle of opslagtoegang en volledige mappenstructuur gereed zijn. */
+    suspend fun isStorageReady(context: Context): Boolean = withContext(Dispatchers.IO) {
+        val appContext = context.applicationContext ?: context
+        hasPersistedAccess(appContext) && ensureStructure(appContext)
+    }
+
+    /** Main-safe verwerking van het resultaat van de mappenkiezer. */
+    suspend fun onTreePickedSuspend(context: Context, uri: Uri): Boolean = withContext(Dispatchers.IO) {
+        val appContext = context.applicationContext ?: context
+        onTreePicked(appContext, uri)
+    }
+
     /** True als er een bewaarde boom-URI is waarvoor we nog lees+schrijfrechten hebben. */
     fun hasPersistedAccess(context: Context): Boolean {
         val saved = savedTreeUri(context) ?: return false
@@ -68,7 +82,14 @@ object AthenaStorage {
     fun ensureStructure(context: Context): Boolean {
         return try {
             val athena = athenaRoot(context) ?: return false
-            SUB_FOLDERS.all { name -> child(athena, name) != null }
+            val existingDirs = athena.listFiles()
+                .asSequence()
+                .filter { it.isDirectory }
+                .mapNotNull { it.name }
+                .toSet()
+            SUB_FOLDERS.all { name ->
+                name in existingDirs || athena.createDirectory(name) != null
+            }
         } catch (e: Exception) {
             false
         }
@@ -94,7 +115,7 @@ object AthenaStorage {
         return parent.createDirectory(name)
     }
 
-    private fun savedTreeUri(context: Context): Uri? =
+    internal fun savedTreeUri(context: Context): Uri? =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .getString(KEY_TREE_URI, null)?.let(Uri::parse)
 }

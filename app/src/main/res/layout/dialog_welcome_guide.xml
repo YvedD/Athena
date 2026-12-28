@@ -96,6 +96,85 @@
                     android:textColor="@color/vt5_glass_title_text"
                     android:textSize="14sp" />
 
+                <!-- Wetenschappelijk protocol (Verwaerde et al., 1999) + PDF-snelkoppeling -->
+                <TextView
+                    style="@style/Widget.VT5.SectionHeader"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="16dp"
+                    android:layout_marginBottom="10dp"
+                    android:text="@string/welcome_protocol_section_header" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:background="@drawable/bg_vt5_glass_subpanel"
+                    android:orientation="vertical"
+                    android:padding="13dp">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <ImageView
+                            android:layout_width="20dp"
+                            android:layout_height="20dp"
+                            android:layout_marginEnd="8dp"
+                            android:contentDescription="@null"
+                            android:src="@drawable/ic_protocol_pdf"
+                            app:tint="@color/vt5_glass_cyan_bright" />
+
+                        <TextView
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:text="@string/welcome_protocol_source_title"
+                            android:textColor="@color/vt5_glass_cyan_bright"
+                            android:textSize="14sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="8dp"
+                            android:background="@drawable/bg_vt5_glass_badge_improved"
+                            android:paddingStart="8dp"
+                            android:paddingTop="2dp"
+                            android:paddingEnd="8dp"
+                            android:paddingBottom="2dp"
+                            android:text="@string/welcome_protocol_badge_pdf"
+                            android:textColor="@color/vt5_glass_cyan_bright"
+                            android:textSize="11sp"
+                            android:textStyle="bold" />
+                    </LinearLayout>
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:lineSpacingExtra="2dp"
+                        android:text="@string/welcome_protocol_source_body"
+                        android:textColor="@color/vt5_glass_subtitle_text"
+                        android:textSize="13sp" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btn_welcome_open_protocol_pdf"
+                        style="@style/Widget.VT5.Button.Outlined"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:contentDescription="@string/welcome_protocol_open_pdf_desc"
+                        android:minHeight="48dp"
+                        android:text="@string/welcome_protocol_open_pdf_button"
+                        android:textSize="13sp"
+                        app:icon="@drawable/ic_protocol_pdf"
+                        app:iconGravity="textStart"
+                        app:iconPadding="8dp"
+                        app:iconTint="@color/vt5_glass_cyan_bright" />
+                </LinearLayout>
+
                 <TextView
                     style="@style/Widget.VT5.SectionHeader"
                     android:layout_width="match_parent"

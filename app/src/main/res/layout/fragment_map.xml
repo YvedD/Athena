@@ -55,6 +55,19 @@
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintTop_toTopOf="parent" />
 
+    <include
+        android:id="@+id/protocol_overlay"
+        layout="@layout/view_protocol_overlay"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="12dp"
+        android:layout_marginTop="8dp"
+        android:layout_marginEnd="12dp"
+        android:visibility="gone"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/chip_voice" />
+
     <com.google.android.material.card.MaterialCardView
         android:id="@+id/card_utm_info"
         android:layout_width="0dp"
@@ -110,6 +123,16 @@
                         android:text="@string/map_gps_waiting"
                         android:textColor="@color/vt5_glass_subtitle_text"
                         android:textSize="12sp" />
+
+                    <TextView
+                        android:id="@+id/tv_utm_quadrant_progress"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:textColor="@color/vt5_glass_subtitle_text"
+                        android:textSize="12sp"
+                        android:textStyle="bold"
+                        android:visibility="gone" />
                 </LinearLayout>
 
                 <TextView
@@ -189,7 +212,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginStart="8dp"
                 android:checkable="true"
-                android:checked="true"
+                android:checked="false"
                 android:minHeight="44dp"
                 android:text="@string/map_day_mode"
                 android:textColor="@color/vt5_chip_text"
@@ -199,6 +222,25 @@
                 app:chipCornerRadius="999dp"
                 app:chipMinHeight="44dp"
                 app:chipStrokeColor="@color/vt5_chip_stroke"
+                app:chipStrokeWidth="1.5dp" />
+
+            <com.google.android.material.chip.Chip
+                android:id="@+id/chip_red_light"
+                style="@style/Widget.Material3.Chip.Filter"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:checkable="true"
+                android:checked="false"
+                android:minHeight="44dp"
+                android:text="@string/map_red_light"
+                android:textColor="@color/vt5_chip_red_light_text"
+                android:textStyle="bold"
+                app:checkedIconTint="@color/night_vision_red_accent"
+                app:chipBackgroundColor="@color/vt5_chip_red_light_bg"
+                app:chipCornerRadius="999dp"
+                app:chipMinHeight="44dp"
+                app:chipStrokeColor="@color/vt5_chip_red_light_stroke"
                 app:chipStrokeWidth="1.5dp" />
 
             <com.google.android.material.chip.Chip
@@ -234,33 +276,76 @@
         app:srcCompat="@android:drawable/ic_menu_mylocation"
         app:tint="@color/vt5_glass_cyan_bright" />
 
-    <com.google.android.material.button.MaterialButton
-        android:id="@+id/btn_navigate_next"
-        style="@style/Widget.VT5.Button.Primary"
+    <com.google.android.material.card.MaterialCardView
+        android:id="@+id/card_gps_wait_protocol"
         android:layout_width="0dp"
-        android:layout_height="48dp"
+        android:layout_height="wrap_content"
         android:layout_marginStart="16dp"
-        android:layout_marginEnd="12dp"
-        android:layout_marginBottom="8dp"
-        android:text="@string/map_navigate_next_station"
-        android:textSize="14sp"
+        android:layout_marginEnd="16dp"
+        android:layout_marginBottom="10dp"
         android:visibility="gone"
-        app:layout_constraintBottom_toTopOf="@id/btn_start_protocol"
-        app:layout_constraintEnd_toStartOf="@id/btn_center_gps"
-        app:layout_constraintStart_toStartOf="parent" />
+        app:cardBackgroundColor="@color/vt5_glass_card_bg"
+        app:cardCornerRadius="14dp"
+        app:cardElevation="0dp"
+        app:layout_constraintBottom_toTopOf="@id/btn_center_gps"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:strokeColor="@color/vt5_glass_cyan_stroke"
+        app:strokeWidth="1.2dp">
 
-    <com.google.android.material.button.MaterialButton
-        android:id="@+id/btn_pick_playback_point"
-        style="@style/Widget.VT5.Button.Outlined"
-        android:layout_width="0dp"
-        android:layout_height="48dp"
-        android:layout_marginStart="16dp"
-        android:layout_marginEnd="12dp"
-        android:layout_marginBottom="8dp"
-        android:text="@string/map_pick_playback_point"
-        app:layout_constraintBottom_toTopOf="@id/btn_navigate_next"
-        app:layout_constraintEnd_toStartOf="@id/btn_center_gps"
-        app:layout_constraintStart_toStartOf="parent" />
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="2dp"
+                android:background="@drawable/bg_vt5_glass_top_highlight" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingStart="12dp"
+                android:paddingTop="10dp"
+                android:paddingEnd="10dp"
+                android:paddingBottom="10dp">
+
+                <ProgressBar
+                    android:id="@+id/progress_gps_wait_protocol"
+                    style="?android:attr/progressBarStyleSmall"
+                    android:layout_width="22dp"
+                    android:layout_height="22dp"
+                    android:layout_marginEnd="10dp"
+                    android:indeterminate="true"
+                    android:indeterminateTint="@color/vt5_glass_cyan_bright" />
+
+                <TextView
+                    android:id="@+id/tv_gps_wait_protocol"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="8dp"
+                    android:layout_weight="1"
+                    android:text="@string/map_protocol_waiting_gps_fix"
+                    android:textColor="@color/vt5_glass_title_text"
+                    android:textSize="13sp"
+                    android:textStyle="bold" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btn_cancel_gps_wait_protocol"
+                    style="@style/Widget.VT5.Button.Outlined"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:minHeight="44dp"
+                    android:paddingStart="12dp"
+                    android:paddingEnd="12dp"
+                    android:text="@string/action_cancel"
+                    android:textSize="12sp" />
+            </LinearLayout>
+        </LinearLayout>
+    </com.google.android.material.card.MaterialCardView>
 
     <com.google.android.material.button.MaterialButton
         android:id="@+id/btn_start_protocol"

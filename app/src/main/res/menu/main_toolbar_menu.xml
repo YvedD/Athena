@@ -2,11 +2,10 @@
 <menu xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto">
     <item
-        android:id="@+id/action_navigation"
-        android:icon="@drawable/ic_menu_directions"
+        android:id="@+id/action_administration"
         android:orderInCategory="1"
-        android:title="@string/menu_navigation"
-        app:showAsAction="always" />
+        android:title="@string/menu_administration"
+        app:showAsAction="ifRoom|withText" />
     <item
         android:id="@+id/action_settings"
         android:icon="@drawable/ic_settings"
@@ -17,5 +16,5 @@
         android:id="@+id/action_app_update"
         android:orderInCategory="3"
         android:title="@string/check_for_updates"
-        app:showAsAction="always" />
+        app:showAsAction="ifRoom" />
 </menu>

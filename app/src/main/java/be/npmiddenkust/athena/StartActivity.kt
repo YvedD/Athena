@@ -1,17 +1,15 @@
 package be.npmiddenkust.athena
 
+import android.app.ActivityManager
 import android.app.Dialog
+import android.content.Context
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
-import android.os.Handler
-import android.os.Looper
-import android.util.Patterns
 import android.view.Window
 import android.widget.FrameLayout
 import android.widget.ImageView
-import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.enableEdgeToEdge
@@ -25,25 +23,26 @@ import be.npmiddenkust.athena.data.SurveyDatabaseProvider
 import com.google.android.material.floatingactionbutton.FloatingActionButton
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.checkbox.MaterialCheckBox
-import com.google.android.material.chip.Chip
-import com.google.android.material.chip.ChipGroup
-import com.google.android.material.textfield.TextInputEditText
-import com.google.android.material.textfield.TextInputLayout
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.IOException
-import java.util.Locale
-import java.util.concurrent.TimeUnit
 
 class StartActivity : AppCompatActivity() {
     private class StartViews(val root: FrameLayout) {
         val startBlur: ImageView = root.findViewById(R.id.start_blur)
         val welcomeInfo: FloatingActionButton = root.findViewById(R.id.welcome_info)
-        val navigation: FloatingActionButton = root.findViewById(R.id.start_navigation)
+        val whatsNewInfo: FloatingActionButton = root.findViewById(R.id.whats_new_info)
+        val whatsNewBadge: TextView = root.findViewById(R.id.whats_new_badge)
         val settings: FloatingActionButton = root.findViewById(R.id.profile_settings)
         val profileSummary: TextView = root.findViewById(R.id.profile_summary)
+        val startNavigation: MaterialButton = root.findViewById(R.id.btn_start_navigation)
+        val startProtocol: MaterialButton = root.findViewById(R.id.btn_start_protocol)
         val saveAndContinue: MaterialButton = root.findViewById(R.id.save_and_continue)
+        val openCoordinatorMap: MaterialButton = root.findViewById(R.id.btn_open_coordinator_map)
+        val openAdministration: MaterialButton = root.findViewById(R.id.btn_open_administration)
         val exitApp: MaterialButton = root.findViewById(R.id.exit_app)
         val checkUpdates: MaterialButton = root.findViewById(R.id.check_updates)
         val updateAvailableBadge: TextView = root.findViewById(R.id.update_available_badge)
@@ -54,11 +53,13 @@ class StartActivity : AppCompatActivity() {
     private var availableUpdate: AvailableAppUpdate? = null
     private var pendingApk: java.io.File? = null
     private var currentProfile = UserProfile()
-    private var updateExecutor = java.util.concurrent.Executors.newSingleThreadExecutor()
+    private var updateCheckJob: Job? = null
+    private var updateDownloadJob: Job? = null
     private var isClosing = false
     private var updateCheckProgress: AlertDialog? = null
     private var safeExitProgress: AlertDialog? = null
     private var welcomeDialog: Dialog? = null
+    private var whatsNewDialog: Dialog? = null
 
     private val installSourceSettings =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
@@ -72,6 +73,7 @@ class StartActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        SurveyDatabaseProvider.ensureOpen()
         enableEdgeToEdge()
 
         setContentView(R.layout.activity_start)
@@ -84,28 +86,58 @@ class StartActivity : AppCompatActivity() {
             insets
         }
 
-        views.welcomeInfo.setOnClickListener { showWelcomeDialog() }
-        views.saveAndContinue.setOnClickListener { saveProfileAndContinue() }
-        views.navigation.setOnClickListener {
-            startActivity(Intent(this, AssignedRouteActivity::class.java))
+        views.welcomeInfo.setOnClickListener {
+            lifecycleScope.launch {
+                val hidden = isWelcomeDialogHidden()
+                if (!isFinishing && !isDestroyed && !isClosing) {
+                    showWelcomeDialog(hidden)
+                }
+            }
         }
+        views.whatsNewInfo.setOnClickListener {
+            lifecycleScope.launch {
+                val state = WhatsNewPreferences.readState(this@StartActivity)
+                if (!isFinishing && !isDestroyed && !isClosing) {
+                    showWhatsNewDialog(state.isLatestDismissed)
+                }
+            }
+        }
+        views.startNavigation.setOnClickListener { openNavigationFlow() }
+        views.startProtocol.setOnClickListener {
+            openMainWithProfileCheck(MainActivity.LAUNCH_MODE_START_PROTOCOL)
+        }
+        views.saveAndContinue.setOnClickListener {
+            openMainWithProfileCheck(MainActivity.LAUNCH_MODE_OVERVIEW)
+        }
+        views.openCoordinatorMap.setOnClickListener { openCoordinatorOverviewMap() }
+        views.openAdministration.setOnClickListener { openAdministration() }
         views.settings.setOnClickListener { showProfileSettings() }
         views.exitApp.setOnClickListener { closeApplication() }
         views.checkUpdates.setOnClickListener {
-            val update = availableUpdate
-            if (update != null) showUpdateAvailable(update)
-            else checkForAppUpdate(showUpToDate = true)
+            checkForAppUpdate(showUpToDate = true, promptIfAvailable = true)
         }
         loadSavedProfile()
-        if (savedInstanceState == null &&
+
+        val shouldShowDialogsOnLaunch = savedInstanceState == null &&
             intent.getBooleanExtra(EXTRA_SHOW_WELCOME_ON_LAUNCH, false)
-        ) {
+        if (shouldShowDialogsOnLaunch) {
             intent.removeExtra(EXTRA_SHOW_WELCOME_ON_LAUNCH)
-            if (!isWelcomeDialogHidden()) {
-                views.root.post {
-                    if (!isFinishing && !isDestroyed && !isClosing) {
-                        showWelcomeDialog()
-                    }
+        }
+        lifecycleScope.launch {
+            val whatsNewState = WhatsNewPreferences.readState(this@StartActivity)
+            if (isFinishing || isDestroyed || isClosing) return@launch
+            views.whatsNewBadge.visibility = if (whatsNewState.hasUnreadBadge) {
+                android.view.View.VISIBLE
+            } else {
+                android.view.View.GONE
+            }
+            if (!shouldShowDialogsOnLaunch) return@launch
+            if (whatsNewState.shouldAutoShow) {
+                showWhatsNewDialog(isLatestDismissed = false)
+            } else {
+                val welcomeHidden = isWelcomeDialogHidden()
+                if (!welcomeHidden && !isFinishing && !isDestroyed && !isClosing) {
+                    showWelcomeDialog(isHidden = false)
                 }
             }
         }
@@ -113,45 +145,66 @@ class StartActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
-        checkForAppUpdate(showUpToDate = false)
+        refreshSavedProfileSummary()
+        checkForAppUpdate(showUpToDate = false, promptIfAvailable = false)
     }
 
-    private fun checkForAppUpdate(showUpToDate: Boolean) {
+    private fun checkForAppUpdate(showUpToDate: Boolean, promptIfAvailable: Boolean) {
+        if (isClosing) return
+        if (updateCheckJob?.isActive == true) {
+            if (!showUpToDate || updateCheckProgress?.isShowing == true) return
+            updateCheckJob?.cancel()
+        }
         if (showUpToDate && updateCheckProgress?.isShowing != true) {
             updateCheckProgress = ProgressDialogHelper.show(this, getString(R.string.update_checking_progress))
         }
-        updateExecutor.execute {
+        val appContext = applicationContext
+        updateCheckJob = lifecycleScope.launch {
             try {
-                val update = AppUpdateManager.checkForUpdate(this, force = true)
-                runOnUiThread {
-                    if (showUpToDate) {
-                        updateCheckProgress?.dismiss()
-                        updateCheckProgress = null
+                val result = withContext(Dispatchers.IO) {
+                    val checkResult = AppUpdateManager.checkForUpdate(appContext, force = showUpToDate)
+                    if (checkResult is UpdateCheckResult.UpToDate) {
+                        AppUpdateManager.cleanupDownloadedApk(appContext)
                     }
-                    if (isFinishing || isDestroyed || isClosing) return@runOnUiThread
-                    availableUpdate = update
-                    views.updateAvailableBadge.visibility =
-                        if (update != null) android.view.View.VISIBLE else android.view.View.GONE
-                    if (update == null && showUpToDate) {
-                        Toast.makeText(
-                            this,
-                            getString(R.string.update_none_found),
-                            Toast.LENGTH_SHORT
-                        ).show()
-                    }
+                    checkResult
                 }
-            } catch (error: Exception) {
-                runOnUiThread {
-                    if (showUpToDate) {
-                        updateCheckProgress?.dismiss()
-                        updateCheckProgress = null
+                if (isFinishing || isDestroyed || isClosing) return@launch
+                when (result) {
+                    is UpdateCheckResult.Available -> {
+                        availableUpdate = result.update
+                        views.updateAvailableBadge.visibility = android.view.View.VISIBLE
+                        if (promptIfAvailable) {
+                            showUpdateAvailable(result.update)
+                        }
                     }
-                    if (isFinishing || isDestroyed || isClosing) return@runOnUiThread
+                    UpdateCheckResult.UpToDate -> {
+                        availableUpdate = null
+                        views.updateAvailableBadge.visibility = android.view.View.GONE
+                        if (showUpToDate) {
+                            Toast.makeText(
+                                this@StartActivity,
+                                getString(R.string.update_none_found),
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
+                    }
+                    UpdateCheckResult.Skipped -> Unit
+                }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                if (isFinishing || isDestroyed || isClosing) return@launch
+                if (showUpToDate) {
                     Toast.makeText(
-                        this,
+                        this@StartActivity,
                         error.message ?: getString(R.string.update_check_failed),
                         Toast.LENGTH_LONG
                     ).show()
+                }
+            } finally {
+                if (showUpToDate) {
+                    updateCheckProgress?.dismiss()
+                    updateCheckProgress = null
                 }
             }
         }
@@ -169,32 +222,36 @@ class StartActivity : AppCompatActivity() {
     }
 
     private fun downloadAndInstall(update: AvailableAppUpdate) {
+        if (isClosing) return
         val progress = ProgressDialogHelper.show(this, getString(R.string.update_downloading_progress))
-        updateExecutor.execute {
+        val appContext = applicationContext
+        updateDownloadJob?.cancel()
+        updateDownloadJob = lifecycleScope.launch {
             try {
-                val apk = AppUpdateManager.downloadApk(this, update)
-                runOnUiThread {
-                    if (isFinishing || isDestroyed || isClosing) return@runOnUiThread
-                    progress.dismiss()
-                    pendingApk = apk
-                    if (!AppUpdateManager.canInstallPackages(this)) {
-                        installSourceSettings.launch(
-                            AppUpdateManager.installSourceSettingsIntent(this)
-                        )
-                    } else {
-                        openInstaller(apk)
-                    }
+                val apk = withContext(Dispatchers.IO) {
+                    AppUpdateManager.downloadApk(appContext, update)
                 }
+                if (isFinishing || isDestroyed || isClosing) return@launch
+                progress.dismiss()
+                pendingApk = apk
+                if (!AppUpdateManager.canInstallPackages(this@StartActivity)) {
+                    installSourceSettings.launch(
+                        AppUpdateManager.installSourceSettingsIntent(this@StartActivity)
+                    )
+                } else {
+                    openInstaller(apk)
+                }
+            } catch (error: CancellationException) {
+                progress.dismiss()
+                throw error
             } catch (error: Exception) {
-                runOnUiThread {
-                    if (isFinishing || isDestroyed || isClosing) return@runOnUiThread
-                    progress.dismiss()
-                    Toast.makeText(
-                        this,
-                        error.message ?: getString(R.string.update_download_failed),
-                        Toast.LENGTH_LONG
-                    ).show()
-                }
+                progress.dismiss()
+                if (isFinishing || isDestroyed || isClosing) return@launch
+                Toast.makeText(
+                    this@StartActivity,
+                    error.message ?: getString(R.string.update_download_failed),
+                    Toast.LENGTH_LONG
+                ).show()
             }
         }
     }
@@ -220,7 +277,7 @@ class StartActivity : AppCompatActivity() {
                 updateProfileSummary()
                 if (intent.getBooleanExtra(EXTRA_OPEN_SETTINGS, false)) {
                     intent.removeExtra(EXTRA_OPEN_SETTINGS)
-                    displayProfileSettings(currentProfile)
+                    openSettingsScreen()
                 }
             } catch (error: IOException) {
                 Toast.makeText(
@@ -232,28 +289,41 @@ class StartActivity : AppCompatActivity() {
         }
     }
 
-    private fun saveProfileAndContinue() {
+    private fun openNavigationFlow() {
         val progress = ProgressDialogHelper.show(this, getString(R.string.profile_loading_progress))
         lifecycleScope.launch {
             try {
                 currentProfile = UserProfileStore.read(this@StartActivity)
                 progress.dismiss()
                 updateProfileSummary()
-                if (!isProfileComplete(currentProfile) ||
-                    currentProfile.assignedUtmBlocks.isEmpty()
-                ) {
-                    Toast.makeText(
-                        this@StartActivity,
-                        if (!isProfileComplete(currentProfile)) {
-                            getString(R.string.profile_fill_personal_first)
-                        } else {
-                            getString(R.string.profile_add_utm_first)
-                        },
-                        Toast.LENGTH_LONG
-                    ).show()
-                    showProfileSettings(currentProfile)
-                } else {
-                    openMainActivity()
+                when {
+                    !isProfileComplete(currentProfile) -> {
+                        Toast.makeText(
+                            this@StartActivity,
+                            getString(R.string.profile_fill_personal_first),
+                            Toast.LENGTH_LONG
+                        ).show()
+                        openAdministration(focusProfile = true)
+                    }
+                    currentProfile.homeLocation == null -> {
+                        Toast.makeText(
+                            this@StartActivity,
+                            getString(R.string.profile_route_need_home),
+                            Toast.LENGTH_LONG
+                        ).show()
+                        openSettingsScreen()
+                    }
+                    currentProfile.assignedUtmBlocks.isEmpty() -> {
+                        Toast.makeText(
+                            this@StartActivity,
+                            getString(R.string.profile_add_utm_first),
+                            Toast.LENGTH_LONG
+                        ).show()
+                        openSettingsScreen()
+                    }
+                    else -> {
+                        startActivity(Intent(this@StartActivity, AssignedRouteActivity::class.java))
+                    }
                 }
             } catch (error: IOException) {
                 progress.dismiss()
@@ -266,17 +336,34 @@ class StartActivity : AppCompatActivity() {
         }
     }
 
-    private fun showProfileSettings(profile: UserProfile? = null) {
-        if (profile != null) {
-            displayProfileSettings(profile)
-            return
-        }
+    private fun openMainWithProfileCheck(launchMode: String) {
         val progress = ProgressDialogHelper.show(this, getString(R.string.profile_loading_progress))
         lifecycleScope.launch {
             try {
                 currentProfile = UserProfileStore.read(this@StartActivity)
                 progress.dismiss()
-                displayProfileSettings(currentProfile)
+                updateProfileSummary()
+                when {
+                    !isProfileComplete(currentProfile) -> {
+                        Toast.makeText(
+                            this@StartActivity,
+                            getString(R.string.profile_fill_personal_first),
+                            Toast.LENGTH_LONG
+                        ).show()
+                        openAdministration(focusProfile = true)
+                    }
+                    currentProfile.assignedUtmBlocks.isEmpty() -> {
+                        Toast.makeText(
+                            this@StartActivity,
+                            getString(R.string.profile_add_utm_first),
+                            Toast.LENGTH_LONG
+                        ).show()
+                        openSettingsScreen()
+                    }
+                    else -> {
+                        openMainActivity(launchMode)
+                    }
+                }
             } catch (error: IOException) {
                 progress.dismiss()
                 Toast.makeText(
@@ -288,330 +375,93 @@ class StartActivity : AppCompatActivity() {
         }
     }
 
-    private fun displayProfileSettings(profile: UserProfile) {
-        val content = layoutInflater.inflate(R.layout.dialog_profile_settings, null, false)
-        val fullName = content.findViewById<TextInputEditText>(R.id.full_name_input)
-        val street = content.findViewById<TextInputEditText>(R.id.street_input)
-        val postalCode = content.findViewById<TextInputEditText>(R.id.postal_code_input)
-        val municipality = content.findViewById<TextInputEditText>(R.id.municipality_input)
-        val phone = content.findViewById<TextInputEditText>(R.id.phone_input)
-        val email = content.findViewById<TextInputEditText>(R.id.email_input)
-        val assignedBlockInput = content.findViewById<TextInputEditText>(R.id.assigned_block_input)
-        val fullNameLayout = content.findViewById<TextInputLayout>(R.id.full_name_layout)
-        val streetLayout = content.findViewById<TextInputLayout>(R.id.street_layout)
-        val postalCodeLayout = content.findViewById<TextInputLayout>(R.id.postal_code_layout)
-        val municipalityLayout = content.findViewById<TextInputLayout>(R.id.municipality_layout)
-        val phoneLayout = content.findViewById<TextInputLayout>(R.id.phone_layout)
-        val emailLayout = content.findViewById<TextInputLayout>(R.id.email_layout)
-        val assignedBlockLayout = content.findViewById<TextInputLayout>(R.id.assigned_block_layout)
-        val assignedBlocksList = content.findViewById<ChipGroup>(R.id.assigned_blocks_list)
-        val assignedBlocksSelectionStatus =
-            content.findViewById<TextView>(R.id.assigned_blocks_selection_status)
-        val addAssignedBlock = content.findViewById<MaterialButton>(R.id.add_assigned_block)
-        val generateAssignedRoute =
-            content.findViewById<MaterialButton>(R.id.generate_assigned_route)
-        val routeGenerationStatus =
-            content.findViewById<TextView>(R.id.route_generation_status)
-        val homeLocationStatus = content.findViewById<TextView>(R.id.home_location_status)
-        val saveHomeLocationButton =
-            content.findViewById<MaterialButton>(R.id.save_home_location)
-        val assignedBlocks = profile.assignedUtmBlocks.toMutableSet()
-        val selectedAssignedBlocks = assignedBlocks.toMutableSet()
-        var savedHomeLocation = profile.homeLocation
-        val settingsScroll = content as android.widget.ScrollView
+    private fun showProfileSettings() {
+        openSettingsScreen()
+    }
 
-        fullName.setText(profile.fullName)
-        street.setText(profile.streetAndNumber)
-        postalCode.setText(profile.postalCode)
-        municipality.setText(profile.municipality)
-        phone.setText(profile.phone)
-        email.setText(profile.email)
+    private fun openSettingsScreen() {
+        startActivity(Intent(this, SettingsActivity::class.java))
+    }
 
-        fun renderHomeLocation() {
-            val home = savedHomeLocation
-            homeLocationStatus.text = if (home == null) {
-                getString(R.string.profile_home_location_prompt)
-            } else {
-                getString(
-                    R.string.profile_home_location_saved_format,
-                    home.addressLabel,
-                    home.latitude,
-                    home.longitude
-                )
-            }
-            saveHomeLocationButton.setText(
-                if (home == null) R.string.profile_home_save_button else R.string.profile_home_update_button
-            )
-        }
-
-        renderHomeLocation()
-
-        fun updateAssignedBlockSelectionStatus() {
-            assignedBlocksSelectionStatus.text = getString(
-                R.string.profile_utm_selection_status,
-                selectedAssignedBlocks.size,
-                assignedBlocks.size
-            )
-            generateAssignedRoute.isEnabled = selectedAssignedBlocks.isNotEmpty()
-        }
-
-        fun renderAssignedBlocks() {
-            assignedBlocksList.removeAllViews()
-            assignedBlocks.sorted().forEach { code ->
-                val block = UtmUtil.parseAssignedBlock(code)
-                val label = block?.let { "${code.take(3)} ${it.displayCode}" } ?: code
-                val chip = layoutInflater.inflate(
-                    R.layout.view_chip,
-                    assignedBlocksList,
-                    false
-                ) as Chip
-                chip.apply {
-                    text = label
-                    isCheckable = true
-                    isChecked = code in selectedAssignedBlocks
-                    isCloseIconVisible = true
-                    contentDescription = getString(R.string.profile_utm_chip_desc, label)
-                    setOnCheckedChangeListener { _, checked ->
-                        if (checked) {
-                            selectedAssignedBlocks.add(code)
-                        } else {
-                            selectedAssignedBlocks.remove(code)
-                        }
-                        updateAssignedBlockSelectionStatus()
-                    }
-                    setOnCloseIconClickListener {
-                        assignedBlocks.remove(code)
-                        selectedAssignedBlocks.remove(code)
-                        renderAssignedBlocks()
-                    }
-                }
-                assignedBlocksList.addView(chip)
-            }
-            updateAssignedBlockSelectionStatus()
-        }
-
-        renderAssignedBlocks()
-        addAssignedBlock.setOnClickListener {
-            val block = UtmUtil.parseAssignedBlock(
-                assignedBlockInput.text?.toString().orEmpty()
-            )
-            if (block == null) {
-                assignedBlockLayout.error = getString(R.string.profile_utm_invalid_code)
-                return@setOnClickListener
-            }
-            if (!assignedBlocks.add(block.code)) {
-                assignedBlockLayout.error = getString(R.string.profile_utm_duplicate_code)
-                return@setOnClickListener
-            }
-            selectedAssignedBlocks.add(block.code)
-            assignedBlockLayout.error = null
-            assignedBlockInput.text?.clear()
-            renderAssignedBlocks()
-        }
-
-        val dialog = AlertDialog.Builder(this)
-            .setTitle(R.string.profile_settings_title)
-            .setView(content)
-            .setNegativeButton(R.string.action_cancel, null)
-            .setPositiveButton(R.string.action_store, null)
-            .create()
-        saveHomeLocationButton.setOnClickListener {
-            val enteredStreet = street.text?.toString()?.trim().orEmpty()
-            val enteredPostalCode = postalCode.text?.toString()?.trim().orEmpty()
-            val enteredMunicipality = municipality.text?.toString()?.trim().orEmpty()
-            if (enteredStreet.isBlank() || enteredPostalCode.isBlank() ||
-                enteredMunicipality.isBlank()
-            ) {
-                streetLayout.error = if (enteredStreet.isBlank()) getString(R.string.profile_error_street) else null
-                postalCodeLayout.error =
-                    if (enteredPostalCode.isBlank()) getString(R.string.profile_error_postal_code) else null
-                municipalityLayout.error =
-                    if (enteredMunicipality.isBlank()) getString(R.string.profile_error_municipality) else null
-                return@setOnClickListener
-            }
-            saveHomeLocationButton.isEnabled = false
-            val progress = ProgressDialogHelper.show(this, getString(R.string.profile_home_geocoding_progress))
-            lifecycleScope.launch {
-                try {
-                    val location = withContext(Dispatchers.IO) {
-                        HomeAddressGeocoder.geocode(
-                            enteredStreet,
-                            enteredPostalCode,
-                            enteredMunicipality
-                        )
-                    }
-                    UserProfileStore.saveHomeLocation(this@StartActivity, location)
-                    ProjectDataJsonStore.syncAsync(this@StartActivity)
-                    savedHomeLocation = location
-                    currentProfile = currentProfile.copy(homeLocation = location)
-                    renderHomeLocation()
-                    Toast.makeText(
-                        this@StartActivity,
-                        getString(R.string.profile_home_saved_toast),
-                        Toast.LENGTH_LONG
-                    ).show()
-                } catch (error: Exception) {
-                    android.util.Log.e("StartActivity", "Thuislocatie opslaan mislukt", error)
-                    Toast.makeText(
-                        this@StartActivity,
-                        error.message ?: getString(R.string.profile_home_save_failed),
-                        Toast.LENGTH_LONG
-                    ).show()
-                } finally {
-                    progress.dismiss()
-                    saveHomeLocationButton.isEnabled = true
-                }
+    private fun openAdministration(focusProfile: Boolean = false) {
+        val intent = Intent(this, AdministrationActivity::class.java).apply {
+            if (focusProfile) {
+                putExtra(AdministrationActivity.EXTRA_FOCUS_PROFILE, true)
             }
         }
-        generateAssignedRoute.setOnClickListener {
-            if (savedHomeLocation == null) {
-                homeLocationStatus.text = getString(R.string.profile_route_need_home)
-                settingsScroll.post {
-                    settingsScroll.smoothScrollTo(0, homeLocationStatus.top)
-                }
-                Toast.makeText(
-                    this,
-                    getString(R.string.profile_route_need_home),
-                    Toast.LENGTH_LONG
-                ).show()
-                return@setOnClickListener
-            }
-            if (!assignedBlockInput.text.isNullOrBlank()) {
-                assignedBlockLayout.error = getString(R.string.profile_utm_add_pending_first)
-                settingsScroll.post {
-                    settingsScroll.smoothScrollTo(0, assignedBlockLayout.top)
-                }
-                return@setOnClickListener
-            }
-            if (assignedBlocks.isEmpty()) {
-                assignedBlockLayout.error = getString(R.string.profile_utm_add_minimum_one)
-                settingsScroll.post {
-                    settingsScroll.smoothScrollTo(0, assignedBlockLayout.top)
-                }
-                return@setOnClickListener
-            }
-            if (selectedAssignedBlocks.isEmpty()) {
-                routeGenerationStatus.text = getString(R.string.profile_utm_select_minimum_one)
-                settingsScroll.post {
-                    settingsScroll.smoothScrollTo(0, assignedBlocksList.top)
-                }
-                return@setOnClickListener
-            }
-            val selectedBlocksForRoute = selectedAssignedBlocks.toSet()
-            val routeProfile = profile.copy(assignedUtmBlocks = assignedBlocks.toSet())
-            generateAssignedRoute.isEnabled = false
-            routeGenerationStatus.text = getString(R.string.profile_route_saving_status)
-            val progress = ProgressDialogHelper.show(this, getString(R.string.profile_route_saving_progress))
-            lifecycleScope.launch {
-                try {
-                    UserProfileStore.save(this@StartActivity, routeProfile)
-                    currentProfile = routeProfile
-                    progress.dismiss()
-                    generateAssignedRoute.isEnabled = true
-                    startActivity(
-                        Intent(this@StartActivity, AssignedRouteActivity::class.java).putStringArrayListExtra(
-                            AssignedRouteActivity.EXTRA_SELECTED_BLOCK_CODES,
-                            ArrayList(selectedBlocksForRoute.sorted())
-                        )
-                    )
-                } catch (error: IOException) {
-                    progress.dismiss()
-                    generateAssignedRoute.isEnabled = true
-                    android.util.Log.e("StartActivity", "UTM-hokken voor route opslaan mislukt", error)
-                    routeGenerationStatus.text =
-                        error.message ?: getString(R.string.profile_route_open_failed)
-                    Toast.makeText(
-                        this@StartActivity,
-                        routeGenerationStatus.text,
-                        Toast.LENGTH_LONG
-                    ).show()
-                }
-            }
-        }
-        dialog.setOnShowListener {
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-                if (!assignedBlockInput.text.isNullOrBlank()) {
-                    assignedBlockLayout.error = getString(R.string.profile_utm_add_pending_first)
-                    return@setOnClickListener
-                }
-                val enteredEmail = email.text?.toString()?.trim().orEmpty()
-                fullNameLayout.error = if (fullName.text.isNullOrBlank()) getString(R.string.profile_error_full_name) else null
-                streetLayout.error = if (street.text.isNullOrBlank()) getString(R.string.profile_error_street) else null
-                postalCodeLayout.error = if (postalCode.text.isNullOrBlank()) getString(R.string.profile_error_postal_code) else null
-                municipalityLayout.error = if (municipality.text.isNullOrBlank()) getString(R.string.profile_error_municipality) else null
-                phoneLayout.error = if (phone.text.isNullOrBlank()) getString(R.string.profile_error_phone) else null
-                emailLayout.error = when {
-                    enteredEmail.isBlank() -> getString(R.string.profile_error_email_empty)
-                    !Patterns.EMAIL_ADDRESS.matcher(enteredEmail).matches() -> getString(R.string.profile_error_email_invalid)
-                    else -> null
-                }
-                val invalid = listOf(
-                    fullNameLayout, streetLayout, postalCodeLayout,
-                    municipalityLayout, phoneLayout, emailLayout
-                ).any { it.error != null }
-                if (invalid) return@setOnClickListener
+        startActivity(intent)
+    }
 
-                val savedProfile = UserProfile(
-                    fullName = fullName.text?.toString()?.trim().orEmpty(),
-                    streetAndNumber = street.text?.toString()?.trim().orEmpty(),
-                    postalCode = postalCode.text?.toString()?.trim().orEmpty(),
-                    municipality = municipality.text?.toString()?.trim().orEmpty(),
-                    email = enteredEmail,
-                    phone = phone.text?.toString()?.trim().orEmpty(),
-                    assignedUtmBlocks = assignedBlocks.toSet(),
-                    assignedQuadrants = profile.assignedQuadrants,
-                    homeLocation = savedHomeLocation
-                )
-                dialog.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled = false
-                val savingProgress = ProgressDialogHelper.show(
-                    this@StartActivity,
-                    getString(R.string.profile_saving_progress)
-                )
-                lifecycleScope.launch {
-                    try {
-                        UserProfileStore.save(this@StartActivity, savedProfile)
-                        ProjectDataJsonStore.syncAsync(this@StartActivity)
-                        currentProfile = savedProfile
-                        updateProfileSummary()
-                        savingProgress.dismiss()
-                        dialog.dismiss()
-                        Toast.makeText(
-                            this@StartActivity,
-                            getString(R.string.profile_saved_toast),
-                            Toast.LENGTH_SHORT
-                        ).show()
-                    } catch (error: IOException) {
-                        savingProgress.dismiss()
-                        dialog.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled = true
-                        Toast.makeText(
-                            this@StartActivity,
-                            getString(R.string.profile_save_failed),
-                            Toast.LENGTH_LONG
-                        ).show()
-                    }
+    private fun refreshSavedProfileSummary() {
+        if (isClosing) return
+        lifecycleScope.launch {
+            try {
+                currentProfile = UserProfileStore.read(this@StartActivity)
+                if (!isFinishing && !isDestroyed && !isClosing) {
+                    updateProfileSummary()
                 }
+            } catch (_: IOException) {
+                // Stil negeren bij achtergrondverversing; loadSavedProfile handelt initiële fout af.
             }
         }
-        dialog.show()
     }
 
     private fun isProfileComplete(profile: UserProfile): Boolean =
         UserProfileStore.isComplete(profile)
 
     private fun updateProfileSummary() {
-        views.profileSummary.text = when {
+        val statusLine = when {
             !isProfileComplete(currentProfile) ->
                 getString(R.string.profile_summary_missing_personal)
             currentProfile.assignedUtmBlocks.isEmpty() ->
                 getString(R.string.profile_summary_missing_utm)
             else -> getString(R.string.profile_summary_complete)
         }
+        val roleLine = when (currentProfile.role) {
+            UserRole.PROJECT_COORDINATOR ->
+                getString(R.string.profile_summary_role_coordinator)
+            UserRole.OBSERVER -> {
+                val coordinatorName = currentProfile.coordinatorName.trim()
+                if (coordinatorName.isNotEmpty()) {
+                    getString(
+                        R.string.profile_summary_role_observer_with_coordinator,
+                        coordinatorName
+                    )
+                } else {
+                    getString(R.string.profile_summary_role_observer_no_coordinator)
+                }
+            }
+        }
+        views.profileSummary.text = getString(
+            R.string.profile_summary_with_role_format,
+            statusLine,
+            roleLine
+        )
+        val isCoordinator = currentProfile.role == UserRole.PROJECT_COORDINATOR
+        views.openCoordinatorMap.visibility = if (isCoordinator) {
+            android.view.View.VISIBLE
+        } else {
+            android.view.View.GONE
+        }
+        views.openAdministration.setText(
+            if (isCoordinator) {
+                R.string.start_open_administration_coordinator
+            } else {
+                R.string.start_open_administration
+            }
+        )
     }
 
-    private fun openMainActivity() {
+    private fun openCoordinatorOverviewMap() {
+        if (isClosing) return
+        startActivity(Intent(this, CoordinatorOverviewMapActivity::class.java))
+    }
+
+    private fun openMainActivity(launchMode: String) {
         startActivity(
             Intent(this, MainActivity::class.java).apply {
                 addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                putExtra(MainActivity.EXTRA_LAUNCH_MODE, launchMode)
             }
         )
         finish()
@@ -622,69 +472,94 @@ class StartActivity : AppCompatActivity() {
         isClosing = true
         views.exitApp.isEnabled = false
         views.exitApp.setText(R.string.exit_saving_progress)
+        safeExitProgress?.dismiss()
         safeExitProgress = ProgressDialogHelper.show(
             this,
             getString(R.string.exit_saving_progress)
         )
         val context = applicationContext
-        val executor = updateExecutor
-        executor.shutdownNow()
-        Thread({
+        updateCheckJob?.cancel()
+        updateDownloadJob?.cancel()
+        lifecycleScope.launch {
             try {
-                if (!executor.awaitTermination(60, TimeUnit.SECONDS)) {
-                    throw IOException("De updatecontrole wordt nog niet afgesloten")
+                withContext(Dispatchers.IO) {
+                    ProjectDataJsonStore.awaitPendingSync()
+                    SurveyDatabaseProvider.flushAndClose()
+                    UserProfileStore.flush(context)
+                    flushSharedPreferences(context)
                 }
-                SurveyDatabaseProvider.flushAndClose()
-                kotlinx.coroutines.runBlocking { UserProfileStore.flush(context) }
-                flushSharedPreferences(context)
-                runOnUiThread {
-                    if (isDestroyed) return@runOnUiThread
-                    finishAndRemoveTask()
-                    Handler(Looper.getMainLooper()).postDelayed({
-                        android.os.Process.killProcess(android.os.Process.myPid())
-                    }, 300L)
-                }
+                removeAllTasksAndExit(context)
+            } catch (error: CancellationException) {
+                SurveyDatabaseProvider.resumeAfterFailedClose()
+                throw error
             } catch (error: Exception) {
                 android.util.Log.e("StartActivity", "Athena veilig afsluiten mislukt", error)
                 SurveyDatabaseProvider.resumeAfterFailedClose()
-                runOnUiThread {
-                    if (isDestroyed || isFinishing) return@runOnUiThread
-                    safeExitProgress?.dismiss()
-                    safeExitProgress = null
-                    updateExecutor = java.util.concurrent.Executors.newSingleThreadExecutor()
-                    isClosing = false
-                    views.exitApp.isEnabled = true
-                    views.exitApp.setText(R.string.exit_app)
-                    Toast.makeText(
-                        this,
-                        getString(R.string.exit_failed_toast),
-                        Toast.LENGTH_LONG
-                    ).show()
-                }
+                if (isDestroyed || isFinishing) return@launch
+                safeExitProgress?.dismiss()
+                safeExitProgress = null
+                isClosing = false
+                views.exitApp.isEnabled = true
+                views.exitApp.setText(R.string.exit_app)
+                Toast.makeText(
+                    this@StartActivity,
+                    getString(R.string.exit_failed_toast),
+                    Toast.LENGTH_LONG
+                ).show()
             }
-        }, "athena-safe-exit").start()
+        }
     }
 
-    private fun isWelcomeDialogHidden(): Boolean =
-        getSharedPreferences(PREFS_START_UI, MODE_PRIVATE)
+    private fun removeAllTasksAndExit(context: Context) {
+        safeExitProgress?.dismiss()
+        safeExitProgress = null
+        welcomeDialog?.dismiss()
+        welcomeDialog = null
+        whatsNewDialog?.dismiss()
+        whatsNewDialog = null
+        updateCheckProgress?.dismiss()
+        updateCheckProgress = null
+
+        var removedViaAppTasks = false
+        val appTasks = context.getSystemService(ActivityManager::class.java)?.appTasks.orEmpty()
+        appTasks.forEach { task ->
+            runCatching { task.setExcludeFromRecents(true) }
+            if (runCatching { task.finishAndRemoveTask() }.isSuccess) {
+                removedViaAppTasks = true
+            }
+        }
+        if (!removedViaAppTasks && !isDestroyed) {
+            finishAffinity()
+            finishAndRemoveTask()
+        }
+    }
+
+    private suspend fun isWelcomeDialogHidden(): Boolean = withContext(Dispatchers.IO) {
+        applicationContext.getSharedPreferences(PREFS_START_UI, MODE_PRIVATE)
             .getBoolean(KEY_HIDE_WELCOME_DIALOG, false)
+    }
 
     private fun setWelcomeDialogHidden(hidden: Boolean) {
-        getSharedPreferences(PREFS_START_UI, MODE_PRIVATE)
+        applicationContext.getSharedPreferences(PREFS_START_UI, MODE_PRIVATE)
             .edit()
             .putBoolean(KEY_HIDE_WELCOME_DIALOG, hidden)
             .apply()
     }
 
-    private fun showWelcomeDialog() {
+    private fun showWelcomeDialog(isHidden: Boolean) {
         if (welcomeDialog?.isShowing == true) return
         val dialog = Dialog(this)
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
         val content = layoutInflater.inflate(R.layout.dialog_welcome_guide, null, false)
+        val openProtocolPdfButton =
+            content.findViewById<MaterialButton>(R.id.btn_welcome_open_protocol_pdf)
         val dontShowAgain = content.findViewById<MaterialCheckBox>(R.id.cb_welcome_dont_show_again)
         val closeButton = content.findViewById<MaterialButton>(R.id.btn_welcome_close)
 
-        dontShowAgain.isChecked = isWelcomeDialogHidden()
+        openProtocolPdfButton.setOnClickListener { button ->
+            ProtocolDocumentOpener.open(this, button)
+        }
+        dontShowAgain.isChecked = isHidden
         dontShowAgain.setOnCheckedChangeListener { _, isChecked ->
             setWelcomeDialogHidden(isChecked)
         }
@@ -715,7 +590,27 @@ class StartActivity : AppCompatActivity() {
         dialog.show()
     }
 
-    private fun flushSharedPreferences(context: android.content.Context) {
+    private fun showWhatsNewDialog(isLatestDismissed: Boolean) {
+        if (whatsNewDialog?.isShowing == true) return
+        WhatsNewPreferences.markSeen(this)
+        _views?.whatsNewBadge?.visibility = android.view.View.GONE
+        var createdDialog: Dialog? = null
+        createdDialog = WhatsNewDialogHelper.show(
+            activity = this,
+            isLatestDismissed = isLatestDismissed,
+            onDismissedChanged = { dismissed ->
+                WhatsNewPreferences.setLatestDismissed(this, dismissed)
+            },
+            onDialogDismissed = {
+                if (whatsNewDialog === createdDialog) {
+                    whatsNewDialog = null
+                }
+            }
+        )
+        whatsNewDialog = createdDialog
+    }
+
+    private fun flushSharedPreferences(context: Context) {
         listOf("athena_storage", "app_updates", "survey_state", PREFS_START_UI).forEach { name ->
             val saved = context.getSharedPreferences(name, MODE_PRIVATE).edit().commit()
             if (!saved) throw IOException("Voorkeuren '$name' konden niet worden weggeschreven")
@@ -723,11 +618,12 @@ class StartActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
-        updateExecutor.shutdownNow()
         updateCheckProgress?.dismiss()
         safeExitProgress?.dismiss()
         welcomeDialog?.dismiss()
         welcomeDialog = null
+        whatsNewDialog?.dismiss()
+        whatsNewDialog = null
         _views?.root?.let { ViewCompat.setOnApplyWindowInsetsListener(it, null) }
         _views = null
         super.onDestroy()
