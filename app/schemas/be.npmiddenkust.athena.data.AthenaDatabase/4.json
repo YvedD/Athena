@@ -1,0 +1,930 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 4,
+    "identityHash": "3994b607ca59affbae8ac85a8c3e6035",
+    "entities": [
+      {
+        "tableName": "survey_rounds",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `surveyYear` INTEGER NOT NULL, `roundNumber` INTEGER NOT NULL, `observerName` TEXT NOT NULL, `organization` TEXT NOT NULL, `streetAddress` TEXT NOT NULL, `postalCode` TEXT NOT NULL DEFAULT '', `municipality` TEXT NOT NULL, `phone` TEXT NOT NULL, `email` TEXT NOT NULL, `coObservers` TEXT NOT NULL, `surveyDate` TEXT NOT NULL, `mapSheetNumber` TEXT NOT NULL, `areaMunicipality` TEXT NOT NULL, `temperatureC` TEXT NOT NULL, `precipitation` TEXT NOT NULL, `cloudCover` TEXT NOT NULL, `moonPhase` TEXT NOT NULL, `wind` TEXT NOT NULL, `stationsJson` TEXT NOT NULL, `createdAtMillis` INTEGER NOT NULL, `updatedAtMillis` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "surveyYear",
+            "columnName": "surveyYear",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "roundNumber",
+            "columnName": "roundNumber",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "observerName",
+            "columnName": "observerName",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "organization",
+            "columnName": "organization",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "streetAddress",
+            "columnName": "streetAddress",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "postalCode",
+            "columnName": "postalCode",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "''"
+          },
+          {
+            "fieldPath": "municipality",
+            "columnName": "municipality",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "phone",
+            "columnName": "phone",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "email",
+            "columnName": "email",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "coObservers",
+            "columnName": "coObservers",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "surveyDate",
+            "columnName": "surveyDate",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "mapSheetNumber",
+            "columnName": "mapSheetNumber",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "areaMunicipality",
+            "columnName": "areaMunicipality",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "temperatureC",
+            "columnName": "temperatureC",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "precipitation",
+            "columnName": "precipitation",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "cloudCover",
+            "columnName": "cloudCover",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "moonPhase",
+            "columnName": "moonPhase",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "wind",
+            "columnName": "wind",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "stationsJson",
+            "columnName": "stationsJson",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "createdAtMillis",
+            "columnName": "createdAtMillis",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "updatedAtMillis",
+            "columnName": "updatedAtMillis",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_survey_rounds_surveyYear_roundNumber",
+            "unique": true,
+            "columnNames": [
+              "surveyYear",
+              "roundNumber"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_survey_rounds_surveyYear_roundNumber` ON `${TABLE_NAME}` (`surveyYear`, `roundNumber`)"
+          }
+        ]
+      },
+      {
+        "tableName": "survey_stations",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `roundId` TEXT NOT NULL, `sequenceNumber` INTEGER NOT NULL, `stationCode` TEXT NOT NULL, `cassetteStartTime` TEXT NOT NULL, `observationNumber1` TEXT NOT NULL, `callFrom1` TEXT NOT NULL, `observationNumber2` TEXT NOT NULL, `callFrom2` TEXT NOT NULL, `observationNumber3` TEXT NOT NULL, `callFrom3` TEXT NOT NULL, `hasCoordinates` INTEGER NOT NULL, `latitude` REAL NOT NULL, `longitude` REAL NOT NULL, `utmCode` TEXT NOT NULL, `utmQuadrant` TEXT NOT NULL, `createdAtMillis` INTEGER NOT NULL, PRIMARY KEY(`id`), FOREIGN KEY(`roundId`) REFERENCES `survey_rounds`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "roundId",
+            "columnName": "roundId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sequenceNumber",
+            "columnName": "sequenceNumber",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "stationCode",
+            "columnName": "stationCode",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "cassetteStartTime",
+            "columnName": "cassetteStartTime",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "observationNumber1",
+            "columnName": "observationNumber1",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "callFrom1",
+            "columnName": "callFrom1",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "observationNumber2",
+            "columnName": "observationNumber2",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "callFrom2",
+            "columnName": "callFrom2",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "observationNumber3",
+            "columnName": "observationNumber3",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "callFrom3",
+            "columnName": "callFrom3",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "hasCoordinates",
+            "columnName": "hasCoordinates",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "latitude",
+            "columnName": "latitude",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "longitude",
+            "columnName": "longitude",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "utmCode",
+            "columnName": "utmCode",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "utmQuadrant",
+            "columnName": "utmQuadrant",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "createdAtMillis",
+            "columnName": "createdAtMillis",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_survey_stations_roundId",
+            "unique": false,
+            "columnNames": [
+              "roundId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_survey_stations_roundId` ON `${TABLE_NAME}` (`roundId`)"
+          },
+          {
+            "name": "index_survey_stations_roundId_stationCode",
+            "unique": false,
+            "columnNames": [
+              "roundId",
+              "stationCode"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_survey_stations_roundId_stationCode` ON `${TABLE_NAME}` (`roundId`, `stationCode`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "survey_rounds",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "roundId"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "field_survey_visits",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `surveyYear` INTEGER NOT NULL, `roundNumber` INTEGER NOT NULL, `utmCode` TEXT NOT NULL, `surveyDate` TEXT NOT NULL, `stationLatitude` REAL NOT NULL, `stationLongitude` REAL NOT NULL, `startedAtMillis` INTEGER NOT NULL, `createdAtMillis` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "surveyYear",
+            "columnName": "surveyYear",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "roundNumber",
+            "columnName": "roundNumber",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "utmCode",
+            "columnName": "utmCode",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "surveyDate",
+            "columnName": "surveyDate",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "stationLatitude",
+            "columnName": "stationLatitude",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "stationLongitude",
+            "columnName": "stationLongitude",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "startedAtMillis",
+            "columnName": "startedAtMillis",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "createdAtMillis",
+            "columnName": "createdAtMillis",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_field_survey_visits_surveyYear_utmCode_surveyDate",
+            "unique": true,
+            "columnNames": [
+              "surveyYear",
+              "utmCode",
+              "surveyDate"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_field_survey_visits_surveyYear_utmCode_surveyDate` ON `${TABLE_NAME}` (`surveyYear`, `utmCode`, `surveyDate`)"
+          },
+          {
+            "name": "index_field_survey_visits_surveyYear_utmCode_roundNumber",
+            "unique": true,
+            "columnNames": [
+              "surveyYear",
+              "utmCode",
+              "roundNumber"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_field_survey_visits_surveyYear_utmCode_roundNumber` ON `${TABLE_NAME}` (`surveyYear`, `utmCode`, `roundNumber`)"
+          }
+        ]
+      },
+      {
+        "tableName": "station_visits",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `visitId` TEXT NOT NULL, `surveyYear` INTEGER NOT NULL, `roundNumber` INTEGER NOT NULL, `utmCode` TEXT NOT NULL, `quadrant` TEXT NOT NULL, `surveyDate` TEXT NOT NULL, `latitude` REAL NOT NULL, `longitude` REAL NOT NULL, `startedAtMillis` INTEGER NOT NULL, `endedAtMillis` INTEGER NOT NULL, `playbackDurationSeconds` INTEGER NOT NULL, `outcome` TEXT NOT NULL, `temperatureC` TEXT NOT NULL, `precipitation` TEXT NOT NULL, `cloudCover` TEXT NOT NULL, `wind` TEXT NOT NULL, `windBeaufort` INTEGER NOT NULL, `windSpeedMs` REAL NOT NULL, `moonPhase` TEXT NOT NULL, `notes` TEXT NOT NULL, `createdAtMillis` INTEGER NOT NULL, PRIMARY KEY(`id`), FOREIGN KEY(`visitId`) REFERENCES `field_survey_visits`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "visitId",
+            "columnName": "visitId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "surveyYear",
+            "columnName": "surveyYear",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "roundNumber",
+            "columnName": "roundNumber",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "utmCode",
+            "columnName": "utmCode",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "quadrant",
+            "columnName": "quadrant",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "surveyDate",
+            "columnName": "surveyDate",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "latitude",
+            "columnName": "latitude",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "longitude",
+            "columnName": "longitude",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "startedAtMillis",
+            "columnName": "startedAtMillis",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "endedAtMillis",
+            "columnName": "endedAtMillis",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "playbackDurationSeconds",
+            "columnName": "playbackDurationSeconds",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "outcome",
+            "columnName": "outcome",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "temperatureC",
+            "columnName": "temperatureC",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "precipitation",
+            "columnName": "precipitation",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "cloudCover",
+            "columnName": "cloudCover",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "wind",
+            "columnName": "wind",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "windBeaufort",
+            "columnName": "windBeaufort",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "windSpeedMs",
+            "columnName": "windSpeedMs",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "moonPhase",
+            "columnName": "moonPhase",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "notes",
+            "columnName": "notes",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "createdAtMillis",
+            "columnName": "createdAtMillis",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_station_visits_visitId",
+            "unique": false,
+            "columnNames": [
+              "visitId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_station_visits_visitId` ON `${TABLE_NAME}` (`visitId`)"
+          },
+          {
+            "name": "index_station_visits_surveyYear_utmCode_quadrant",
+            "unique": false,
+            "columnNames": [
+              "surveyYear",
+              "utmCode",
+              "quadrant"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_station_visits_surveyYear_utmCode_quadrant` ON `${TABLE_NAME}` (`surveyYear`, `utmCode`, `quadrant`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "field_survey_visits",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "visitId"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "observations",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `roundId` TEXT NOT NULL, `visitId` TEXT, `roundNumber` INTEGER NOT NULL, `observationCode` TEXT NOT NULL, `observationTime` TEXT NOT NULL, `observationType` TEXT NOT NULL, `simultaneous` INTEGER NOT NULL, `directionAndDistance` TEXT NOT NULL, `hasDistance` INTEGER NOT NULL, `distanceMeters` REAL NOT NULL, `headingDegrees` REAL NOT NULL, `notes` TEXT NOT NULL, `species` TEXT NOT NULL, `stationCode` TEXT NOT NULL, `hasCoordinates` INTEGER NOT NULL, `latitude` REAL NOT NULL, `longitude` REAL NOT NULL, `hasObserverCoordinates` INTEGER NOT NULL, `observerLatitude` REAL NOT NULL, `observerLongitude` REAL NOT NULL, `utmCode` TEXT NOT NULL, `utmQuadrant` TEXT NOT NULL, `mgrs` TEXT NOT NULL, `utmEasting` REAL NOT NULL, `utmNorthing` REAL NOT NULL, `coordinateSource` TEXT NOT NULL, `temperatureC` TEXT NOT NULL, `precipitation` TEXT NOT NULL, `cloudCover` TEXT NOT NULL, `moonPhase` TEXT NOT NULL, `wind` TEXT NOT NULL, `observedAtMillis` INTEGER NOT NULL, `createdAtMillis` INTEGER NOT NULL, `stationUtmCode` TEXT NOT NULL DEFAULT '', `triggerPhase` TEXT NOT NULL DEFAULT '', `responseLatencySeconds` INTEGER NOT NULL DEFAULT -1, `behaviorType` TEXT NOT NULL DEFAULT '', `individualCount` INTEGER NOT NULL DEFAULT 1, `simultaneousGroupId` TEXT NOT NULL DEFAULT '', `windBeaufort` INTEGER NOT NULL DEFAULT -1, `windSpeedMs` REAL NOT NULL DEFAULT -1.0, PRIMARY KEY(`id`), FOREIGN KEY(`roundId`) REFERENCES `survey_rounds`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`visitId`) REFERENCES `field_survey_visits`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "roundId",
+            "columnName": "roundId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "visitId",
+            "columnName": "visitId",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "roundNumber",
+            "columnName": "roundNumber",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "observationCode",
+            "columnName": "observationCode",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "observationTime",
+            "columnName": "observationTime",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "observationType",
+            "columnName": "observationType",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "simultaneous",
+            "columnName": "simultaneous",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "directionAndDistance",
+            "columnName": "directionAndDistance",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "hasDistance",
+            "columnName": "hasDistance",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "distanceMeters",
+            "columnName": "distanceMeters",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "headingDegrees",
+            "columnName": "headingDegrees",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "notes",
+            "columnName": "notes",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "species",
+            "columnName": "species",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "stationCode",
+            "columnName": "stationCode",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "hasCoordinates",
+            "columnName": "hasCoordinates",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "latitude",
+            "columnName": "latitude",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "longitude",
+            "columnName": "longitude",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "hasObserverCoordinates",
+            "columnName": "hasObserverCoordinates",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "observerLatitude",
+            "columnName": "observerLatitude",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "observerLongitude",
+            "columnName": "observerLongitude",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "utmCode",
+            "columnName": "utmCode",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "utmQuadrant",
+            "columnName": "utmQuadrant",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "mgrs",
+            "columnName": "mgrs",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "utmEasting",
+            "columnName": "utmEasting",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "utmNorthing",
+            "columnName": "utmNorthing",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "coordinateSource",
+            "columnName": "coordinateSource",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "temperatureC",
+            "columnName": "temperatureC",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "precipitation",
+            "columnName": "precipitation",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "cloudCover",
+            "columnName": "cloudCover",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "moonPhase",
+            "columnName": "moonPhase",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "wind",
+            "columnName": "wind",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "observedAtMillis",
+            "columnName": "observedAtMillis",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "createdAtMillis",
+            "columnName": "createdAtMillis",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "stationUtmCode",
+            "columnName": "stationUtmCode",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "''"
+          },
+          {
+            "fieldPath": "triggerPhase",
+            "columnName": "triggerPhase",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "''"
+          },
+          {
+            "fieldPath": "responseLatencySeconds",
+            "columnName": "responseLatencySeconds",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "-1"
+          },
+          {
+            "fieldPath": "behaviorType",
+            "columnName": "behaviorType",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "''"
+          },
+          {
+            "fieldPath": "individualCount",
+            "columnName": "individualCount",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "1"
+          },
+          {
+            "fieldPath": "simultaneousGroupId",
+            "columnName": "simultaneousGroupId",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "''"
+          },
+          {
+            "fieldPath": "windBeaufort",
+            "columnName": "windBeaufort",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "-1"
+          },
+          {
+            "fieldPath": "windSpeedMs",
+            "columnName": "windSpeedMs",
+            "affinity": "REAL",
+            "notNull": true,
+            "defaultValue": "-1.0"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_observations_roundId",
+            "unique": false,
+            "columnNames": [
+              "roundId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_observations_roundId` ON `${TABLE_NAME}` (`roundId`)"
+          },
+          {
+            "name": "index_observations_createdAtMillis",
+            "unique": false,
+            "columnNames": [
+              "createdAtMillis"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_observations_createdAtMillis` ON `${TABLE_NAME}` (`createdAtMillis`)"
+          },
+          {
+            "name": "index_observations_visitId",
+            "unique": false,
+            "columnNames": [
+              "visitId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_observations_visitId` ON `${TABLE_NAME}` (`visitId`)"
+          },
+          {
+            "name": "index_observations_stationUtmCode",
+            "unique": false,
+            "columnNames": [
+              "stationUtmCode"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_observations_stationUtmCode` ON `${TABLE_NAME}` (`stationUtmCode`)"
+          },
+          {
+            "name": "index_observations_stationUtmCode_observedAtMillis",
+            "unique": false,
+            "columnNames": [
+              "stationUtmCode",
+              "observedAtMillis"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_observations_stationUtmCode_observedAtMillis` ON `${TABLE_NAME}` (`stationUtmCode`, `observedAtMillis`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "survey_rounds",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "roundId"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          },
+          {
+            "table": "field_survey_visits",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "visitId"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      }
+    ],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '3994b607ca59affbae8ac85a8c3e6035')"
+    ]
+  }
+}
