@@ -65,9 +65,30 @@ class WhatsNewRepository(
         }
     }
 
+    suspend fun isWelcomeGuideHidden(): Boolean = withContext(Dispatchers.IO) {
+        val prefs = dataStore.data.first()
+        prefs[KEY_HIDE_WELCOME_GUIDE] ?: (prefs[KEY_LEGACY_HIDE_WELCOME] == true)
+    }
+
+    suspend fun setWelcomeGuideHidden(hidden: Boolean) {
+        withContext(Dispatchers.IO) {
+            dataStore.edit { editable ->
+                editable[KEY_HIDE_WELCOME_GUIDE] = hidden
+                editable[KEY_LEGACY_HIDE_WELCOME] = hidden
+            }
+        }
+    }
+
+    suspend fun flush() {
+        withContext(Dispatchers.IO) {
+            dataStore.updateData { it }
+        }
+    }
+
     companion object {
         private val KEY_LAST_DISMISSED_ID = intPreferencesKey("whats_new_last_dismissed_id")
         private val KEY_LAST_SEEN_ID = intPreferencesKey("whats_new_last_seen_id")
+        private val KEY_HIDE_WELCOME_GUIDE = booleanPreferencesKey("hide_welcome_guide_dialog")
         private val KEY_LEGACY_HIDE_WELCOME = booleanPreferencesKey("hide_welcome_dialog")
         private const val LEGACY_MIGRATED_ID = 1
     }

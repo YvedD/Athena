@@ -5,10 +5,12 @@ import be.npmiddenkust.athena.designsystem.resources.ic_arrow_back
 import be.npmiddenkust.athena.designsystem.resources.ic_bird_hide
 import be.npmiddenkust.athena.designsystem.resources.ic_dropdown_arrow
 import be.npmiddenkust.athena.designsystem.resources.ic_home
+import be.npmiddenkust.athena.designsystem.resources.ic_menu_directions
 import be.npmiddenkust.athena.designsystem.resources.ic_protocol_pdf
 import be.npmiddenkust.athena.designsystem.resources.ic_round_status_missing
 import be.npmiddenkust.athena.designsystem.resources.ic_round_status_ok
 import be.npmiddenkust.athena.designsystem.resources.ic_settings
+import be.npmiddenkust.athena.designsystem.resources.ic_sync
 import be.npmiddenkust.athena.designsystem.resources.ic_welcome_info
 import be.npmiddenkust.athena.designsystem.resources.ic_whats_new
 import be.npmiddenkust.athena.designsystem.resources.smartphone_gps_calibratie
@@ -22,7 +24,9 @@ object GlassIcons {
     val ArrowBack: DrawableResource get() = Res.drawable.ic_arrow_back
     val DropdownArrow: DrawableResource get() = Res.drawable.ic_dropdown_arrow
     val Home: DrawableResource get() = Res.drawable.ic_home
+    val MenuDirections: DrawableResource get() = Res.drawable.ic_menu_directions
     val Settings: DrawableResource get() = Res.drawable.ic_settings
+    val Sync: DrawableResource get() = Res.drawable.ic_sync
     val WelcomeInfo: DrawableResource get() = Res.drawable.ic_welcome_info
     val WhatsNew: DrawableResource get() = Res.drawable.ic_whats_new
     val ProtocolPdf: DrawableResource get() = Res.drawable.ic_protocol_pdf

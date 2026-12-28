@@ -40,6 +40,13 @@ public val Res.drawable.ic_home: DrawableResource by lazy {
       ))
     }
 
+@delegate:ResourceContentHash(1_198_846_592)
+public val Res.drawable.ic_menu_directions: DrawableResource by lazy {
+      DrawableResource("drawable:ic_menu_directions", setOf(
+        ResourceItem(setOf(), "${MD}drawable/ic_menu_directions.xml", -1, -1),
+      ))
+    }
+
 @delegate:ResourceContentHash(-1_770_410_843)
 public val Res.drawable.ic_protocol_pdf: DrawableResource by lazy {
       DrawableResource("drawable:ic_protocol_pdf", setOf(
@@ -65,6 +72,13 @@ public val Res.drawable.ic_round_status_ok: DrawableResource by lazy {
 public val Res.drawable.ic_settings: DrawableResource by lazy {
       DrawableResource("drawable:ic_settings", setOf(
         ResourceItem(setOf(), "${MD}drawable/ic_settings.xml", -1, -1),
+      ))
+    }
+
+@delegate:ResourceContentHash(-1_971_983_055)
+public val Res.drawable.ic_sync: DrawableResource by lazy {
+      DrawableResource("drawable:ic_sync", setOf(
+        ResourceItem(setOf(), "${MD}drawable/ic_sync.xml", -1, -1),
       ))
     }
 
@@ -102,10 +116,12 @@ internal fun _collectCommonMainDrawable0Resources(map: MutableMap<String, Drawab
   map.put("ic_bird_hide", Res.drawable.ic_bird_hide)
   map.put("ic_dropdown_arrow", Res.drawable.ic_dropdown_arrow)
   map.put("ic_home", Res.drawable.ic_home)
+  map.put("ic_menu_directions", Res.drawable.ic_menu_directions)
   map.put("ic_protocol_pdf", Res.drawable.ic_protocol_pdf)
   map.put("ic_round_status_missing", Res.drawable.ic_round_status_missing)
   map.put("ic_round_status_ok", Res.drawable.ic_round_status_ok)
   map.put("ic_settings", Res.drawable.ic_settings)
+  map.put("ic_sync", Res.drawable.ic_sync)
   map.put("ic_welcome_info", Res.drawable.ic_welcome_info)
   map.put("ic_whats_new", Res.drawable.ic_whats_new)
   map.put("smartphone_gps_calibratie", Res.drawable.smartphone_gps_calibratie)
