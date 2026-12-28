@@ -1,0 +1,1 @@
+C:\Users\ydsds\.konan\kotlin-native-prebuilt-windows-x86_64-2.5.0\klib\commonized\2.5.0
