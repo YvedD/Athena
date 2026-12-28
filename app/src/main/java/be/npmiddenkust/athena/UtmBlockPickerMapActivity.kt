@@ -36,8 +36,6 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import mil.nga.grid.features.Point
-import mil.nga.mgrs.utm.UTM
 import org.osmdroid.events.MapEventsReceiver
 import org.osmdroid.events.MapListener
 import org.osmdroid.events.ScrollEvent
@@ -443,13 +441,11 @@ class UtmBlockPickerMapActivity : AppCompatActivity() {
         )
     }
 
-    private fun resolveBlockAt(point: GeoPoint): UtmUtil.AssignedBlock? = try {
-        val utm = UTM.from(Point.point(point.longitude, point.latitude))
-        val mgrs = utm.toMGRS()
+    private fun resolveBlockAt(point: GeoPoint): UtmUtil.AssignedBlock? {
+        val utm = UtmUtil.latLonToUtm(point.latitude, point.longitude) ?: return null
+        val mgrs = UtmUtil.utmToMgrs(utm, point.latitude) ?: return null
         val hok = UtmUtil.hokFor(mgrs)
-        UtmUtil.parseAssignedBlock("${mgrs.zone}${mgrs.band}$hok")
-    } catch (_: Exception) {
-        null
+        return UtmUtil.parseAssignedBlock("${mgrs.zone}${mgrs.band}$hok")
     }
 
     private fun showBlockConfirmDialog(
@@ -623,18 +619,11 @@ class UtmBlockPickerMapActivity : AppCompatActivity() {
             )
         }
 
-        val centerUtm = try {
-            UTM.from(Point.point(center.longitude, center.latitude))
-        } catch (_: Exception) {
-            return UtmGridSnapshot(emptyList(), selectedCells, tooZoomedOut = false)
-        }
+        val centerUtm = UtmUtil.latLonToUtm(center.latitude, center.longitude)
+            ?: return UtmGridSnapshot(emptyList(), selectedCells, tooZoomedOut = false)
 
         val zoneSamples = screenSamples.mapNotNull { pt ->
-            try {
-                UTM.from(Point.point(pt.longitude, pt.latitude))
-            } catch (_: Exception) {
-                null
-            }
+            UtmUtil.latLonToUtm(pt.latitude, pt.longitude)
         }.toMutableList().apply { add(centerUtm) }
         val zoneGroups = zoneSamples.groupBy { it.zone to it.hemisphere }
 
@@ -661,13 +650,13 @@ class UtmBlockPickerMapActivity : AppCompatActivity() {
                 var n = firstNorthing
                 while (n <= lastNorthing) {
                     try {
-                        val sw = UTM(zone, hemisphere, e, n).toPoint()
-                        val se = UTM(zone, hemisphere, e + 1000.0, n).toPoint()
-                        val ne = UTM(zone, hemisphere, e + 1000.0, n + 1000.0).toPoint()
-                        val nw = UTM(zone, hemisphere, e, n + 1000.0).toPoint()
-                        val centerUtmCell = UTM(zone, hemisphere, e + 500.0, n + 500.0)
-                        val centerPt = centerUtmCell.toPoint()
-                        val mgrs = centerUtmCell.toMGRS()
+                        val sw = UtmUtil.utmToLatLon(zone, hemisphere, e, n)
+                        val se = UtmUtil.utmToLatLon(zone, hemisphere, e + 1000.0, n)
+                        val ne = UtmUtil.utmToLatLon(zone, hemisphere, e + 1000.0, n + 1000.0)
+                        val nw = UtmUtil.utmToLatLon(zone, hemisphere, e, n + 1000.0)
+                        val centerUtmCell = UtmCoordinate(zone, hemisphere, e + 500.0, n + 500.0)
+                        val centerPt = UtmUtil.utmToLatLon(centerUtmCell)
+                        val mgrs = UtmUtil.utmToMgrs(centerUtmCell, centerPt.latitude) ?: continue
                         val shortCode = UtmUtil.hokFor(mgrs)
                         val fullCode = "${mgrs.zone}${mgrs.band}$shortCode"
                         val label = if (zoneGroups.size > 1) {
@@ -679,11 +668,11 @@ class UtmBlockPickerMapActivity : AppCompatActivity() {
                             UtmCellQuad(
                                 fullCode = fullCode,
                                 labelCode = label,
-                                southWest = GeoPoint(sw.latitude, sw.longitude),
-                                southEast = GeoPoint(se.latitude, se.longitude),
-                                northEast = GeoPoint(ne.latitude, ne.longitude),
-                                northWest = GeoPoint(nw.latitude, nw.longitude),
-                                center = GeoPoint(centerPt.latitude, centerPt.longitude)
+                                southWest = sw.toGeoPoint(),
+                                southEast = se.toGeoPoint(),
+                                northEast = ne.toGeoPoint(),
+                                northWest = nw.toGeoPoint(),
+                                center = centerPt.toGeoPoint()
                             )
                         )
                     } catch (_: Exception) {
@@ -707,19 +696,19 @@ class UtmBlockPickerMapActivity : AppCompatActivity() {
         return try {
             val e = block.easting
             val n = block.northing
-            val sw = UTM(block.zone, block.hemisphere, e, n).toPoint()
-            val se = UTM(block.zone, block.hemisphere, e + 1000.0, n).toPoint()
-            val ne = UTM(block.zone, block.hemisphere, e + 1000.0, n + 1000.0).toPoint()
-            val nw = UTM(block.zone, block.hemisphere, e, n + 1000.0).toPoint()
-            val c = UTM(block.zone, block.hemisphere, e + 500.0, n + 500.0).toPoint()
+            val sw = UtmUtil.utmToLatLon(block.zone, block.hemisphere, e, n)
+            val se = UtmUtil.utmToLatLon(block.zone, block.hemisphere, e + 1000.0, n)
+            val ne = UtmUtil.utmToLatLon(block.zone, block.hemisphere, e + 1000.0, n + 1000.0)
+            val nw = UtmUtil.utmToLatLon(block.zone, block.hemisphere, e, n + 1000.0)
+            val c = UtmUtil.utmToLatLon(block.zone, block.hemisphere, e + 500.0, n + 500.0)
             UtmCellQuad(
                 fullCode = block.code,
                 labelCode = block.displayCode,
-                southWest = GeoPoint(sw.latitude, sw.longitude),
-                southEast = GeoPoint(se.latitude, se.longitude),
-                northEast = GeoPoint(ne.latitude, ne.longitude),
-                northWest = GeoPoint(nw.latitude, nw.longitude),
-                center = GeoPoint(c.latitude, c.longitude)
+                southWest = sw.toGeoPoint(),
+                southEast = se.toGeoPoint(),
+                northEast = ne.toGeoPoint(),
+                northWest = nw.toGeoPoint(),
+                center = c.toGeoPoint()
             )
         } catch (_: Exception) {
             null

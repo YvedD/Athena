@@ -216,7 +216,7 @@ class AssignedRouteActivity : AppCompatActivity() {
         quadrantPolygons.clear()
         blockGeometry.forEach { geometry ->
             val polygon = Polygon(map).apply {
-                points = geometry.corners
+                points = geometry.corners.toGeoPoints()
                 outlinePaint.strokeWidth = 2f * resources.displayMetrics.density
                 title = getString(R.string.route_polygon_title_format, geometry.block.displayCode)
             }
@@ -224,7 +224,7 @@ class AssignedRouteActivity : AppCompatActivity() {
             map.overlays.add(polygon)
             val quadrantShapes = geometry.quadrantCorners.mapIndexed { index, corners ->
                 Polygon(map).apply {
-                    points = corners
+                    points = corners.toGeoPoints()
                     outlinePaint.strokeWidth = 1.5f * resources.displayMetrics.density
                     title = "Kwadrant ${index + 1} · ${geometry.block.displayCode}"
                 }
@@ -240,7 +240,7 @@ class AssignedRouteActivity : AppCompatActivity() {
         val homePoint = homeLocation?.let { GeoPoint(it.latitude, it.longitude) }
         if (homePoint != null) map.overlays.add(HomeLocationOverlay(homePoint))
 
-        val boundsPoints = blockGeometry.flatMap(AssignedBlockGeometry::corners) +
+        val boundsPoints = blockGeometry.flatMap { it.corners.toGeoPoints() } +
             listOfNotNull(homePoint)
         val bounds = BoundingBox(
             boundsPoints.maxOf { it.latitude },
@@ -286,7 +286,7 @@ class AssignedRouteActivity : AppCompatActivity() {
     private fun selectedQuadrantCenters(): List<GeoPoint> =
         blockGeometry
             .filter { it.block.code in selectedBlockCodes }
-            .flatMap(AssignedBlockGeometry::quadrantCenters)
+            .flatMap { it.quadrantCenters.toGeoPoints() }
 
     private fun updatePolygonSelection(polygon: Polygon, blockCode: String) {
         val selected = blockCode in selectedBlockCodes
@@ -382,7 +382,7 @@ class AssignedRouteActivity : AppCompatActivity() {
         }
         val routeMode = selectedRouteMode
         val expectedStationCount = selectedQuadrantCount(routeBlocks)
-        val routePoints = listOf(GeoPoint(home.latitude, home.longitude)) +
+        val routePoints = listOf(GeoCoordinate(home.latitude, home.longitude)) +
             routeBlocks.flatMap(AssignedBlockGeometry::quadrantCenters)
         binding.recalculateRoute.isEnabled = false
         isCalculatingRoute = true
@@ -405,7 +405,7 @@ class AssignedRouteActivity : AppCompatActivity() {
                     }
                     OfflineMapCacheManager.saveCachedRoutePolyline(
                         applicationContext,
-                        calculated.points,
+                        calculated.points.toGeoPoints(),
                         calculated.mode
                     )
                     calculated
@@ -449,11 +449,13 @@ class AssignedRouteActivity : AppCompatActivity() {
         map.overlays.removeAll {
             it is RouteLineOverlay || it is RoadStandplaatsOverlay
         }
-        map.overlays.add(RouteLineOverlay(map, route.points, Color.WHITE, 9f))
+        val routeGeoPoints = route.points.toGeoPoints()
+        val snappedGeoPoints = route.snappedLocations.toGeoPoints()
+        map.overlays.add(RouteLineOverlay(map, routeGeoPoints, Color.WHITE, 9f))
         map.overlays.add(
             RouteLineOverlay(
                 map,
-                route.points,
+                routeGeoPoints,
                 ContextCompat.getColor(this, R.color.vt5_glass_cyan_bright),
                 5f,
                 drawDirectionArrows = true
@@ -463,7 +465,7 @@ class AssignedRouteActivity : AppCompatActivity() {
         homeLocation?.let {
             map.overlays.add(HomeLocationOverlay(GeoPoint(it.latitude, it.longitude)))
         }
-        map.overlays.add(RoadStandplaatsOverlay(route.snappedLocations))
+        map.overlays.add(RoadStandplaatsOverlay(snappedGeoPoints))
         binding.routeStatus.text = getString(
             R.string.route_summary_format,
             route.mode.label,
@@ -477,8 +479,8 @@ class AssignedRouteActivity : AppCompatActivity() {
         map.invalidate()
         val selectedQuadrantCorners = blockGeometry
             .filter { it.block.code in selectedBlockCodes }
-            .flatMap { it.quadrantCorners.flatten() }
-        val boundsPoints = route.points + route.snappedLocations +
+            .flatMap { it.quadrantCorners.flatten().toGeoPoints() }
+        val boundsPoints = routeGeoPoints + snappedGeoPoints +
             selectedQuadrantCorners +
             listOfNotNull(homeLocation?.let { GeoPoint(it.latitude, it.longitude) })
         val bounds = BoundingBox(
@@ -559,7 +561,7 @@ class AssignedRouteActivity : AppCompatActivity() {
             getString(R.string.route_station_label_format, blockCode, quadrant)
         }
         val targets = stationTargets + listOfNotNull(
-            homeLocation?.let { GeoPoint(it.latitude, it.longitude) }
+            homeLocation?.let { GeoCoordinate(it.latitude, it.longitude) }
         )
         val homeLabel = getString(R.string.home_label)
         val labels = stationLabels + if (homeLocation != null) listOf(homeLabel) else emptyList()

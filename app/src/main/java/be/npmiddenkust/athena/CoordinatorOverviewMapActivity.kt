@@ -1497,7 +1497,7 @@ class CoordinatorOverviewMapActivity : AppCompatActivity() {
         val renderedBlocks = ArrayList<RenderedUtmBlock>(countedUtmCodes.size)
         countedUtmCodes.sorted().forEach { utmCode ->
             val geometry = resolveUtmBlockGeometry(utmCode) ?: return@forEach
-            val corners = geometry.corners
+            val corners = geometry.corners.toGeoPoints()
             if (corners.size < 4) return@forEach
             val centerLat = corners.sumOf { it.latitude } / corners.size
             val centerLon = corners.sumOf { it.longitude } / corners.size
@@ -1510,7 +1510,8 @@ class CoordinatorOverviewMapActivity : AppCompatActivity() {
                 ?.entries
                 ?.sortedBy { it.key }
                 ?.mapNotNull { (q, round) ->
-                    val qCorners = geometry.quadrantCorners.getOrNull(q - 1) ?: return@mapNotNull null
+                    val qCorners = geometry.quadrantCorners.getOrNull(q - 1)?.toGeoPoints()
+                        ?: return@mapNotNull null
                     RenderedQuadrantOverlay(
                         quadrant = q,
                         roundNumber = round,

@@ -351,7 +351,7 @@ class NavigationActivity : AppCompatActivity(), LocationListener {
             return
         }
 
-        val progress = routeProgress(point, leg.points)
+        val progress = routeProgress(point, leg.points.toGeoPoints())
         if (progress.distanceToRouteMeters > OFF_ROUTE_RADIUS_METERS &&
             System.currentTimeMillis() - lastRerouteAtMillis >= REROUTE_COOLDOWN_MILLIS &&
             !isLoadingLeg
@@ -577,7 +577,11 @@ class NavigationActivity : AppCompatActivity(), LocationListener {
         lifecycleScope.launch {
             try {
                 val leg = withContext(Dispatchers.IO) {
-                    OsrmRouteService().calculateNavigationLeg(origin, destination, currentMode)
+                    OsrmRouteService().calculateNavigationLeg(
+                        origin.toGeoCoordinate(),
+                        destination.toGeoCoordinate(),
+                        currentMode
+                    )
                 }
                 if (isFinishing || isDestroyed || targetIndex != currentTargetIndex || awaitingProtocolAtTarget) {
                     return@launch
@@ -588,9 +592,10 @@ class NavigationActivity : AppCompatActivity(), LocationListener {
                 activeLeg = leg
                 nextInstructionIndex = -1
                 lastSpokenInstructionIndex = -1
+                val legGeoPoints = leg.points.toGeoPoints()
                 routeOverlay?.let(binding.navigationMap.overlays::remove)
                 routeOverlay = Polyline(binding.navigationMap).apply {
-                    setPoints(leg.points)
+                    setPoints(legGeoPoints)
                     outlinePaint.color = routeLineColor()
                     outlinePaint.strokeWidth = 3f * resources.displayMetrics.density
                     outlinePaint.strokeCap = Paint.Cap.ROUND
@@ -604,7 +609,7 @@ class NavigationActivity : AppCompatActivity(), LocationListener {
                 currentLocation?.let { location ->
                     updateGuidance(
                         leg,
-                        routeProgress(location, leg.points).distanceAlongMeters,
+                        routeProgress(location, legGeoPoints).distanceAlongMeters,
                         targets[targetIndex]
                     )
                 }

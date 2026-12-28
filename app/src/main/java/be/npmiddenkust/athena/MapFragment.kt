@@ -54,9 +54,6 @@ import com.google.android.material.button.MaterialButton
 import com.google.android.material.chip.ChipGroup
 import com.google.android.material.switchmaterial.SwitchMaterial
 import com.google.android.material.textfield.TextInputLayout
-import mil.nga.grid.features.Point
-import mil.nga.mgrs.MGRS
-import mil.nga.mgrs.utm.UTM
 import org.osmdroid.events.DelayedMapListener
 import org.osmdroid.events.MapListener
 import org.osmdroid.events.ScrollEvent
@@ -1432,7 +1429,7 @@ class MapFragment : Fragment() {
         viewLifecycleOwner.lifecycleScope.launch {
             try {
                 val weather: WeatherSnapshot? = try {
-                    WeatherService.fetchSuspend(appContext, stationLat, stationLon)
+                    WeatherService.fetchSuspend(stationLat, stationLon)
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (error: Exception) {
@@ -3500,7 +3497,10 @@ class MapFragment : Fragment() {
         quadrantGeometryCache[key]?.let { return it }
         val block = UtmUtil.parseAssignedBlock(key) ?: return null
         return runCatching {
-            AssignedRouteGeometry.fromCodes(setOf(block.code)).firstOrNull()?.quadrantCorners
+            AssignedRouteGeometry.fromCodes(setOf(block.code))
+                .firstOrNull()
+                ?.quadrantCorners
+                ?.map { it.toGeoPoints() }
         }.getOrNull()?.also { corners ->
             quadrantGeometryCache[key] = corners
         }
@@ -3917,12 +3917,8 @@ class MapFragment : Fragment() {
             saveProgress = null
         }
         val content = layoutInflater.inflate(R.layout.dialog_manual_observation, null)
-        val utm = try {
-            UTM.from(Point.point(point.longitude, point.latitude))
-        } catch (_: Exception) {
-            null
-        }
-        val mgrs = utm?.toMGRS()
+        val utm = UtmUtil.latLonToUtm(point.latitude, point.longitude)
+        val mgrs = utm?.let { UtmUtil.utmToMgrs(it, point.latitude) }
         val utmCode = mgrs?.let(::formatBelgianUtm).orEmpty()
         val quadrant = utm?.let(::getQuadrant500m).orEmpty()
         content.findViewById<android.widget.TextView>(R.id.tv_manual_observation_location).text =
@@ -4743,10 +4739,10 @@ class MapFragment : Fragment() {
         binding.tvGpsStatus.setText(R.string.map_gps_active_center)
     }
 
-    private fun formatBelgianUtm(mgrs: MGRS): String = UtmUtil.hokFor(mgrs)
+    private fun formatBelgianUtm(mgrs: MgrsCoordinate): String = UtmUtil.hokFor(mgrs)
 
     // 1 = linksboven (NW), 2 = rechtsboven (NO), 3 = linksonder (ZW), 4 = rechtsonder (ZO)
-    private fun getQuadrant500m(utm: UTM): String {
+    private fun getQuadrant500m(utm: UtmCoordinate): String {
         val modE = ((utm.easting % 1000.0) + 1000.0) % 1000.0
         val modN = ((utm.northing % 1000.0) + 1000.0) % 1000.0
         val isWest = modE < 500.0
@@ -4760,12 +4756,9 @@ class MapFragment : Fragment() {
     }
 
     private fun updateUtmLabel(point: GeoPoint) {
-        val utm = try {
-            UTM.from(Point.point(point.longitude, point.latitude))
-        } catch (_: Exception) {
-            return
-        }
-        val code = formatBelgianUtm(utm.toMGRS())
+        val utm = UtmUtil.latLonToUtm(point.latitude, point.longitude) ?: return
+        val mgrs = UtmUtil.utmToMgrs(utm, point.latitude) ?: return
+        val code = formatBelgianUtm(mgrs)
         currentDisplayedUtmCode = code
         binding.tvUtmCode.text = getString(R.string.map_utm_quadrant_format, code, getQuadrant500m(utm))
         updateCurrentUtmQuadrantProgressUi()
@@ -4939,13 +4932,8 @@ class MapFragment : Fragment() {
         includeSubGrid: Boolean,
         blocksSnapshot: List<UtmUtil.AssignedBlock>
     ): GridRenderData? {
-        val centerUtm = try {
-            UTM.from(Point.point(center.longitude, center.latitude))
-        } catch (_: Exception) {
-            return null
-        }
-
-        val centerMgrs = centerUtm.toMGRS()
+        val centerUtm = UtmUtil.latLonToUtm(center.latitude, center.longitude) ?: return null
+        val centerMgrs = UtmUtil.utmToMgrs(centerUtm, center.latitude) ?: return null
         val utmCode = formatBelgianUtm(centerMgrs)
         val quadrant = getQuadrant500m(centerUtm)
 
@@ -4955,11 +4943,7 @@ class MapFragment : Fragment() {
         val quadrantLabels = ArrayList<QuadrantLabel>()
 
         val zoneSamples = screenSamples.mapNotNull { point ->
-            try {
-                UTM.from(Point.point(point.longitude, point.latitude))
-            } catch (_: Exception) {
-                null
-            }
+            UtmUtil.latLonToUtm(point.latitude, point.longitude)
         }.toMutableList().apply { add(centerUtm) }
         val zoneGroups = zoneSamples.groupBy { it.zone to it.hemisphere }
 
@@ -4986,13 +4970,14 @@ class MapFragment : Fragment() {
                 var n = firstNorthing
                 while (n <= lastNorthing) {
                     try {
-                        val sw = UTM(zone, hemisphere, e, n).toPoint()
-                        val se = UTM(zone, hemisphere, e + 1000.0, n).toPoint()
-                        val ne = UTM(zone, hemisphere, e + 1000.0, n + 1000.0).toPoint()
-                        val nw = UTM(zone, hemisphere, e, n + 1000.0).toPoint()
-                        val cellCenterUtm = UTM(zone, hemisphere, e + 500.0, n + 500.0)
-                        val cellCenter = cellCenterUtm.toPoint()
-                        val cellMgrs = cellCenterUtm.toMGRS()
+                        val sw = UtmUtil.utmToLatLon(zone, hemisphere, e, n)
+                        val se = UtmUtil.utmToLatLon(zone, hemisphere, e + 1000.0, n)
+                        val ne = UtmUtil.utmToLatLon(zone, hemisphere, e + 1000.0, n + 1000.0)
+                        val nw = UtmUtil.utmToLatLon(zone, hemisphere, e, n + 1000.0)
+                        val cellCenterUtm = UtmCoordinate(zone, hemisphere, e + 500.0, n + 500.0)
+                        val cellCenter = UtmUtil.utmToLatLon(cellCenterUtm)
+                        val cellMgrs = UtmUtil.utmToMgrs(cellCenterUtm, cellCenter.latitude)
+                            ?: continue
                         val cellCode = formatBelgianUtm(cellMgrs)
                         val gridCode = if (zoneGroups.size > 1) {
                             "${cellMgrs.zone}${cellMgrs.band} $cellCode"
@@ -5002,13 +4987,13 @@ class MapFragment : Fragment() {
                         val isCenterCell = centerUtm.zone == zone &&
                                 centerEastingFloor == e &&
                                 centerNorthingFloor == n
-                        val southWest = GeoPoint(sw.latitude, sw.longitude)
-                        val southEast = GeoPoint(se.latitude, se.longitude)
-                        val northEast = GeoPoint(ne.latitude, ne.longitude)
-                        val northWest = GeoPoint(nw.latitude, nw.longitude)
+                        val southWest = sw.toGeoPoint()
+                        val southEast = se.toGeoPoint()
+                        val northEast = ne.toGeoPoint()
+                        val northWest = nw.toGeoPoint()
                         gridCells.add(UtmCellQuad(southWest, southEast, northEast, northWest, isCenterCell))
 
-                        val cellCenterGeo = GeoPoint(cellCenter.latitude, cellCenter.longitude)
+                        val cellCenterGeo = cellCenter.toGeoPoint()
                         if (cellCenterGeo.latitude in minLat..maxLat &&
                             cellCenterGeo.longitude in minLon..maxLon
                         ) {
@@ -5024,33 +5009,33 @@ class MapFragment : Fragment() {
                         }
 
                         if (computeSubGrid) {
-                            val midSouth = UTM(zone, hemisphere, e + 500.0, n).toPoint()
-                            val midNorth = UTM(zone, hemisphere, e + 500.0, n + 1000.0).toPoint()
-                            val midWest = UTM(zone, hemisphere, e, n + 500.0).toPoint()
-                            val midEast = UTM(zone, hemisphere, e + 1000.0, n + 500.0).toPoint()
+                            val midSouth = UtmUtil.utmToLatLon(zone, hemisphere, e + 500.0, n)
+                            val midNorth = UtmUtil.utmToLatLon(zone, hemisphere, e + 500.0, n + 1000.0)
+                            val midWest = UtmUtil.utmToLatLon(zone, hemisphere, e, n + 500.0)
+                            val midEast = UtmUtil.utmToLatLon(zone, hemisphere, e + 1000.0, n + 500.0)
                             subGridSegments.add(
                                 GeoLineSegment(
-                                    GeoPoint(midSouth.latitude, midSouth.longitude),
-                                    GeoPoint(midNorth.latitude, midNorth.longitude),
+                                    midSouth.toGeoPoint(),
+                                    midNorth.toGeoPoint(),
                                     isCenterCell
                                 )
                             )
                             subGridSegments.add(
                                 GeoLineSegment(
-                                    GeoPoint(midWest.latitude, midWest.longitude),
-                                    GeoPoint(midEast.latitude, midEast.longitude),
+                                    midWest.toGeoPoint(),
+                                    midEast.toGeoPoint(),
                                     isCenterCell
                                 )
                             )
 
-                            val q1 = UTM(zone, hemisphere, e + 250.0, n + 750.0).toPoint()
-                            val q2 = UTM(zone, hemisphere, e + 750.0, n + 750.0).toPoint()
-                            val q3 = UTM(zone, hemisphere, e + 250.0, n + 250.0).toPoint()
-                            val q4 = UTM(zone, hemisphere, e + 750.0, n + 250.0).toPoint()
-                            quadrantLabels.add(QuadrantLabel("1", GeoPoint(q1.latitude, q1.longitude), isCenterCell))
-                            quadrantLabels.add(QuadrantLabel("2", GeoPoint(q2.latitude, q2.longitude), isCenterCell))
-                            quadrantLabels.add(QuadrantLabel("3", GeoPoint(q3.latitude, q3.longitude), isCenterCell))
-                            quadrantLabels.add(QuadrantLabel("4", GeoPoint(q4.latitude, q4.longitude), isCenterCell))
+                            val q1 = UtmUtil.utmToLatLon(zone, hemisphere, e + 250.0, n + 750.0)
+                            val q2 = UtmUtil.utmToLatLon(zone, hemisphere, e + 750.0, n + 750.0)
+                            val q3 = UtmUtil.utmToLatLon(zone, hemisphere, e + 250.0, n + 250.0)
+                            val q4 = UtmUtil.utmToLatLon(zone, hemisphere, e + 750.0, n + 250.0)
+                            quadrantLabels.add(QuadrantLabel("1", q1.toGeoPoint(), isCenterCell))
+                            quadrantLabels.add(QuadrantLabel("2", q2.toGeoPoint(), isCenterCell))
+                            quadrantLabels.add(QuadrantLabel("3", q3.toGeoPoint(), isCenterCell))
+                            quadrantLabels.add(QuadrantLabel("4", q4.toGeoPoint(), isCenterCell))
                         }
                     } catch (ex: Exception) {
                         android.util.Log.w("MapFragment", "UTM-hok kon niet worden getekend", ex)
@@ -5065,36 +5050,36 @@ class MapFragment : Fragment() {
         blocksSnapshot.forEach { block ->
             currentCoroutineContext().ensureActive()
             try {
-                val southWest = UTM(
+                val southWest = UtmUtil.utmToLatLon(
                     block.zone,
                     block.hemisphere,
                     block.easting,
                     block.northing
-                ).toPoint()
-                val southEast = UTM(
+                )
+                val southEast = UtmUtil.utmToLatLon(
                     block.zone,
                     block.hemisphere,
                     block.easting + 1000.0,
                     block.northing
-                ).toPoint()
-                val northEast = UTM(
+                )
+                val northEast = UtmUtil.utmToLatLon(
                     block.zone,
                     block.hemisphere,
                     block.easting + 1000.0,
                     block.northing + 1000.0
-                ).toPoint()
-                val northWest = UTM(
+                )
+                val northWest = UtmUtil.utmToLatLon(
                     block.zone,
                     block.hemisphere,
                     block.easting,
                     block.northing + 1000.0
-                ).toPoint()
+                )
                 assignedBlockQuads.add(
                     UtmCellQuad(
-                        GeoPoint(southWest.latitude, southWest.longitude),
-                        GeoPoint(southEast.latitude, southEast.longitude),
-                        GeoPoint(northEast.latitude, northEast.longitude),
-                        GeoPoint(northWest.latitude, northWest.longitude),
+                        southWest.toGeoPoint(),
+                        southEast.toGeoPoint(),
+                        northEast.toGeoPoint(),
+                        northWest.toGeoPoint(),
                         isCenterCell = false
                     )
                 )

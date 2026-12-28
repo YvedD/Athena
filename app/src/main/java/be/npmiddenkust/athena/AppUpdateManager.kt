@@ -139,7 +139,7 @@ internal object AppUpdateManager {
         val partialFile = File(updateDirectory, "$APK_NAME.part")
         val digest = MessageDigest.getInstance("SHA-256")
         try {
-            val client = AthenaHttpClient.clientFor(
+            val client = AndroidOkHttpClient.clientFor(
                 context = appContext,
                 readTimeoutSeconds = 60L,
                 callTimeoutSeconds = 0L,
@@ -213,7 +213,7 @@ internal object AppUpdateManager {
         )
 
     private fun fetchGitHubJson(context: Context, url: String): String {
-        val client = AthenaHttpClient.clientFor(
+        val client = AndroidOkHttpClient.clientFor(
             context = context,
             readTimeoutSeconds = 30L,
             callTimeoutSeconds = 45L,

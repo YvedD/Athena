@@ -931,7 +931,7 @@ internal object ObservationEditorDialog {
             val obsLon = observation.observerLongitude
             dialogScope.launch {
                 try {
-                    val weather = WeatherService.fetchSuspend(appContext, obsLat, obsLon)
+                    val weather = WeatherService.fetchSuspend(obsLat, obsLon)
                     if (!dialog.isShowing) return@launch
                     if (temperature.text.isNullOrBlank()) temperature.setText(weather.temperatureC)
                     if (precipitation.text.isNullOrBlank()) precipitation.setText(weather.precipitation)

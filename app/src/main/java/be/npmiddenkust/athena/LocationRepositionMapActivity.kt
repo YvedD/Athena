@@ -55,8 +55,6 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import mil.nga.grid.features.Point
-import mil.nga.mgrs.utm.UTM
 import org.osmdroid.events.DelayedMapListener
 import org.osmdroid.events.MapEventsReceiver
 import org.osmdroid.events.MapListener
@@ -1670,11 +1668,7 @@ class LocationRepositionMapActivity : AppCompatActivity() {
         maxLon: Double,
         zoomLevel: Double
     ): UtmGridRenderData? {
-        val centerUtm = try {
-            UTM.from(Point.point(center.longitude, center.latitude))
-        } catch (_: Exception) {
-            return null
-        }
+        val centerUtm = UtmUtil.latLonToUtm(center.latitude, center.longitude) ?: return null
 
         val cells = ArrayList<UtmCellQuad>()
         val subGridSegments = ArrayList<GeoLineSegment>()
@@ -1682,11 +1676,7 @@ class LocationRepositionMapActivity : AppCompatActivity() {
         val quadrantLabels = ArrayList<QuadrantLabel>()
 
         val zoneSamples = screenSamples.mapNotNull { pt ->
-            try {
-                UTM.from(Point.point(pt.longitude, pt.latitude))
-            } catch (_: Exception) {
-                null
-            }
+            UtmUtil.latLonToUtm(pt.latitude, pt.longitude)
         }.toMutableList().apply { add(centerUtm) }
         val zoneGroups = zoneSamples.groupBy { it.zone to it.hemisphere }
 
@@ -1711,25 +1701,26 @@ class LocationRepositionMapActivity : AppCompatActivity() {
                 var n = firstNorthing
                 while (n <= lastNorthing) {
                     try {
-                        val sw = UTM(zone, hemisphere, e, n).toPoint()
-                        val se = UTM(zone, hemisphere, e + 1000.0, n).toPoint()
-                        val ne = UTM(zone, hemisphere, e + 1000.0, n + 1000.0).toPoint()
-                        val nw = UTM(zone, hemisphere, e, n + 1000.0).toPoint()
-                        val cellCenterUtm = UTM(zone, hemisphere, e + 500.0, n + 500.0)
-                        val cellCenter = cellCenterUtm.toPoint()
-                        val cellMgrs = cellCenterUtm.toMGRS()
+                        val sw = UtmUtil.utmToLatLon(zone, hemisphere, e, n)
+                        val se = UtmUtil.utmToLatLon(zone, hemisphere, e + 1000.0, n)
+                        val ne = UtmUtil.utmToLatLon(zone, hemisphere, e + 1000.0, n + 1000.0)
+                        val nw = UtmUtil.utmToLatLon(zone, hemisphere, e, n + 1000.0)
+                        val cellCenterUtm = UtmCoordinate(zone, hemisphere, e + 500.0, n + 500.0)
+                        val cellCenter = UtmUtil.utmToLatLon(cellCenterUtm)
+                        val cellMgrs = UtmUtil.utmToMgrs(cellCenterUtm, cellCenter.latitude)
+                            ?: continue
                         val cellCode = UtmUtil.hokFor(cellMgrs)
                         val isCenter = centerUtm.zone == zone &&
                             centerEastingFloor == e &&
                             centerNorthingFloor == n
 
-                        val southWest = GeoPoint(sw.latitude, sw.longitude)
-                        val southEast = GeoPoint(se.latitude, se.longitude)
-                        val northEast = GeoPoint(ne.latitude, ne.longitude)
-                        val northWest = GeoPoint(nw.latitude, nw.longitude)
+                        val southWest = sw.toGeoPoint()
+                        val southEast = se.toGeoPoint()
+                        val northEast = ne.toGeoPoint()
+                        val northWest = nw.toGeoPoint()
                         cells.add(UtmCellQuad(southWest, southEast, northEast, northWest, isCenter))
 
-                        val centerGeo = GeoPoint(cellCenter.latitude, cellCenter.longitude)
+                        val centerGeo = cellCenter.toGeoPoint()
                         if (centerGeo.latitude in minLat..maxLat &&
                             centerGeo.longitude in minLon..maxLon
                         ) {
@@ -1739,41 +1730,33 @@ class LocationRepositionMapActivity : AppCompatActivity() {
                         }
 
                         if (includeSubGrid) {
-                            val midSouth = UTM(zone, hemisphere, e + 500.0, n).toPoint()
-                            val midNorth = UTM(zone, hemisphere, e + 500.0, n + 1000.0).toPoint()
-                            val midWest = UTM(zone, hemisphere, e, n + 500.0).toPoint()
-                            val midEast = UTM(zone, hemisphere, e + 1000.0, n + 500.0).toPoint()
+                            val midSouth = UtmUtil.utmToLatLon(zone, hemisphere, e + 500.0, n)
+                            val midNorth = UtmUtil.utmToLatLon(zone, hemisphere, e + 500.0, n + 1000.0)
+                            val midWest = UtmUtil.utmToLatLon(zone, hemisphere, e, n + 500.0)
+                            val midEast = UtmUtil.utmToLatLon(zone, hemisphere, e + 1000.0, n + 500.0)
                             subGridSegments.add(
                                 GeoLineSegment(
-                                    GeoPoint(midSouth.latitude, midSouth.longitude),
-                                    GeoPoint(midNorth.latitude, midNorth.longitude),
+                                    midSouth.toGeoPoint(),
+                                    midNorth.toGeoPoint(),
                                     isCenter
                                 )
                             )
                             subGridSegments.add(
                                 GeoLineSegment(
-                                    GeoPoint(midWest.latitude, midWest.longitude),
-                                    GeoPoint(midEast.latitude, midEast.longitude),
+                                    midWest.toGeoPoint(),
+                                    midEast.toGeoPoint(),
                                     isCenter
                                 )
                             )
 
-                            val q1 = UTM(zone, hemisphere, e + 250.0, n + 750.0).toPoint()
-                            val q2 = UTM(zone, hemisphere, e + 750.0, n + 750.0).toPoint()
-                            val q3 = UTM(zone, hemisphere, e + 250.0, n + 250.0).toPoint()
-                            val q4 = UTM(zone, hemisphere, e + 750.0, n + 250.0).toPoint()
-                            quadrantLabels.add(
-                                QuadrantLabel("1", GeoPoint(q1.latitude, q1.longitude), isCenter)
-                            )
-                            quadrantLabels.add(
-                                QuadrantLabel("2", GeoPoint(q2.latitude, q2.longitude), isCenter)
-                            )
-                            quadrantLabels.add(
-                                QuadrantLabel("3", GeoPoint(q3.latitude, q3.longitude), isCenter)
-                            )
-                            quadrantLabels.add(
-                                QuadrantLabel("4", GeoPoint(q4.latitude, q4.longitude), isCenter)
-                            )
+                            val q1 = UtmUtil.utmToLatLon(zone, hemisphere, e + 250.0, n + 750.0)
+                            val q2 = UtmUtil.utmToLatLon(zone, hemisphere, e + 750.0, n + 750.0)
+                            val q3 = UtmUtil.utmToLatLon(zone, hemisphere, e + 250.0, n + 250.0)
+                            val q4 = UtmUtil.utmToLatLon(zone, hemisphere, e + 750.0, n + 250.0)
+                            quadrantLabels.add(QuadrantLabel("1", q1.toGeoPoint(), isCenter))
+                            quadrantLabels.add(QuadrantLabel("2", q2.toGeoPoint(), isCenter))
+                            quadrantLabels.add(QuadrantLabel("3", q3.toGeoPoint(), isCenter))
+                            quadrantLabels.add(QuadrantLabel("4", q4.toGeoPoint(), isCenter))
                         }
                     } catch (_: Exception) {
                         // Sla eventuele randcellen over

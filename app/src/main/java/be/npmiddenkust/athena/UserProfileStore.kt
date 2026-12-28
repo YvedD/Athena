@@ -27,11 +27,6 @@ internal data class AssignedStandplaats(
     val updatedAtMillis: Long = System.currentTimeMillis()
 )
 
-internal data class HomeLocation(
-    val latitude: Double,
-    val longitude: Double,
-    val addressLabel: String
-)
 
 internal enum class UserRole {
     OBSERVER,

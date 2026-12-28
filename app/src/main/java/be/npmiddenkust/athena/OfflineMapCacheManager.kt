@@ -148,7 +148,7 @@ internal object OfflineMapCacheManager {
             }
 
             val tileWriter: IFilesystemCache = mapTileWriter ?: SqlTileWriter()
-            val httpClient = AthenaHttpClient.clientFor(
+            val httpClient = AndroidOkHttpClient.clientFor(
                 context = appContext,
                 readTimeoutSeconds = 20L,
                 callTimeoutSeconds = 25L

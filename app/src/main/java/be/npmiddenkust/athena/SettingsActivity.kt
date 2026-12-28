@@ -512,8 +512,7 @@ class SettingsActivity : AppCompatActivity() {
                     HomeAddressGeocoder.geocode(
                         street = street,
                         postalCode = postalCode,
-                        municipality = municipality,
-                        context = appContext
+                        municipality = municipality
                     )
                 }
                 UserProfileStore.saveHomeLocation(appContext, location)
