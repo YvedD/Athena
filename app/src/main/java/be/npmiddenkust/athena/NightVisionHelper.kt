@@ -9,7 +9,12 @@ import android.view.ViewGroup
 import android.view.Window
 import android.view.WindowManager
 import androidx.core.content.ContextCompat
-import androidx.core.content.edit
+import be.npmiddenkust.athena.data.AthenaPreferencesProvider
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import org.osmdroid.tileprovider.tilesource.TileSourceFactory
 import org.osmdroid.views.MapView
 import org.osmdroid.views.overlay.TilesOverlay
@@ -26,10 +31,6 @@ object NightVisionHelper {
         DARK,
         RED_LIGHT
     }
-
-    private const val PREFS_NAME = "athena_night_vision"
-    private const val KEY_MAP_THEME_MODE = "map_theme_mode"
-    private const val KEY_LAST_NON_RED_MODE = "last_non_red_mode"
 
     private const val RED_LIGHT_SCREEN_BRIGHTNESS = 0.12f
     private const val RED_LIGHT_TILE_LUMINANCE_SCALE = 0.62f
@@ -48,8 +49,35 @@ object NightVisionHelper {
     private val LOADING_BG_RED_LIGHT = Color.rgb(12, 0, 0)
     private val LOADING_LINE_RED_LIGHT = Color.rgb(38, 0, 0)
 
+    private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
     @Volatile
     private var hasManualSelectionInSession: Boolean = false
+
+    @Volatile
+    private var cachedSavedMode: MapThemeMode? = null
+
+    @Volatile
+    private var cachedLastNonRedMode: MapThemeMode? = null
+
+    @Volatile
+    private var cacheLoaded: Boolean = false
+
+    private fun preferencesRepository(context: Context): NightVisionPreferencesRepository =
+        NightVisionPreferencesRepository(
+            AthenaPreferencesProvider(context.applicationContext ?: context).nightVisionDataStore
+        )
+
+    private fun ensureCacheLoaded(context: Context) {
+        if (cacheLoaded) return
+        val repo = preferencesRepository(context)
+        val (savedRaw, lastNonRedRaw) = runBlocking(Dispatchers.IO) {
+            repo.getSavedModeName() to repo.getLastNonRedModeName()
+        }
+        cachedSavedMode = savedRaw?.let { runCatching { MapThemeMode.valueOf(it) }.getOrNull() }
+        cachedLastNonRedMode = lastNonRedRaw?.let { runCatching { MapThemeMode.valueOf(it) }.getOrNull() }
+        cacheLoaded = true
+    }
 
     private val cachedRedLightTileFilter: ColorMatrixColorFilter by lazy {
         buildRedLightTileColorFilter()
@@ -71,9 +99,8 @@ object NightVisionHelper {
         if (isEveningOrNight(now)) MapThemeMode.DARK else MapThemeMode.DAY
 
     fun getSavedMode(context: Context): MapThemeMode? {
-        val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        val raw = prefs.getString(KEY_MAP_THEME_MODE, null) ?: return null
-        return runCatching { MapThemeMode.valueOf(raw) }.getOrNull()
+        ensureCacheLoaded(context)
+        return cachedSavedMode
     }
 
     /**
@@ -101,12 +128,17 @@ object NightVisionHelper {
 
     fun setUserSelectedMode(context: Context, mode: MapThemeMode) {
         hasManualSelectionInSession = true
-        val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        prefs.edit {
-            putString(KEY_MAP_THEME_MODE, mode.name)
-            if (mode != MapThemeMode.RED_LIGHT) {
-                putString(KEY_LAST_NON_RED_MODE, mode.name)
-            }
+        cachedSavedMode = mode
+        if (mode != MapThemeMode.RED_LIGHT) {
+            cachedLastNonRedMode = mode
+        }
+        cacheLoaded = true
+        val repo = preferencesRepository(context)
+        ioScope.launch {
+            repo.saveSelectedModeName(
+                modeName = mode.name,
+                isRedLight = mode == MapThemeMode.RED_LIGHT
+            )
         }
     }
 
@@ -122,10 +154,8 @@ object NightVisionHelper {
         if (isEveningOrNight(now)) {
             return MapThemeMode.DARK
         }
-        val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        val previous = prefs.getString(KEY_LAST_NON_RED_MODE, null)
-            ?.let { raw -> runCatching { MapThemeMode.valueOf(raw) }.getOrNull() }
-        return if (previous == MapThemeMode.DARK) MapThemeMode.DARK else MapThemeMode.DAY
+        ensureCacheLoaded(context)
+        return if (cachedLastNonRedMode == MapThemeMode.DARK) MapThemeMode.DARK else MapThemeMode.DAY
     }
 
     /**

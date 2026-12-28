@@ -42,6 +42,8 @@ kotlin {
         androidMain.dependencies {
             implementation(libs.kotlinx.coroutines.android)
             implementation(libs.ktor.client.okhttp)
+            implementation(libs.androidx.datastore.preferences)
+            implementation("androidx.documentfile:documentfile:1.0.1")
         }
         iosMain.dependencies {
             implementation(libs.ktor.client.darwin)
