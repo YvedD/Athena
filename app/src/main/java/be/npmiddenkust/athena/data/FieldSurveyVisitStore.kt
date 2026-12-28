@@ -14,7 +14,7 @@ internal object FieldSurveyVisitStore {
         val affectedGroupIds: Set<String>
     )
 
-    fun saveObservation(
+    suspend fun saveObservation(
         context: Context,
         year: Int,
         utmCode: String,
@@ -34,7 +34,7 @@ internal object FieldSurveyVisitStore {
         val dao = database.surveyDao()
         val surveyRound = SurveyRoundStore.ensureRound(appContext, year, roundNumber)
 
-        return database.runInTransaction<List<ObservationEntity>> {
+        return SurveyDatabaseProvider.withWriteTransaction(database) {
             val anchoredStation = resolveAnchoredStationInTransaction(
                 dao = dao,
                 stationVisitId = stationVisitId,
@@ -107,7 +107,7 @@ internal object FieldSurveyVisitStore {
      * Room-transactie, inclusief opeenvolgende waarnemingscodes (`A`, `B`, `C`, ...) en alle
      * kortste onderlinge verbindingspijlen (`simultaneous_links`) tussen dichtstbijzijnde exemplaren.
      */
-    fun saveSimultaneousObservationsBatch(
+    suspend fun saveSimultaneousObservationsBatch(
         context: Context,
         year: Int,
         utmCode: String,
@@ -127,7 +127,7 @@ internal object FieldSurveyVisitStore {
         val dao = database.surveyDao()
         val surveyRound = SurveyRoundStore.ensureRound(appContext, year, roundNumber)
 
-        return database.runInTransaction<SavedSimultaneousBatch> {
+        return SurveyDatabaseProvider.withWriteTransaction(database) {
             val anchoredStation = resolveAnchoredStationInTransaction(
                 dao = dao,
                 stationVisitId = stationVisitId,
@@ -222,7 +222,7 @@ internal object FieldSurveyVisitStore {
      * het koppelen of ontkoppelen van simultane partnerwaarnemingen en het herberekenen van alle
      * betrokken `simultaneous_links`.
      */
-    fun updateObservation(
+    suspend fun updateObservation(
         context: Context,
         observation: ObservationEntity,
         linkedSimultaneousIds: List<String> = emptyList()
@@ -239,7 +239,7 @@ internal object FieldSurveyVisitStore {
         val surveyRound = SurveyRoundStore.ensureRound(appContext, targetYear, observation.roundNumber)
         observation.roundId = surveyRound.id
 
-        return database.runInTransaction<List<ObservationEntity>> {
+        return SurveyDatabaseProvider.withWriteTransaction(database) {
             val previous = dao.findObservation(observation.id)
             val previousGroupId = previous?.simultaneousGroupId.orEmpty().trim()
             val resolvedUtm = observation.stationUtmCode.ifBlank { observation.utmCode }
@@ -279,7 +279,7 @@ internal object FieldSurveyVisitStore {
      * betrokken niet-lege `simultaneousGroupId` direct de opgeslagen pijlen in `simultaneous_links`
      * via [rebuildSimultaneousLinksInTransaction].
      */
-    fun updateObservationsBatch(
+    suspend fun updateObservationsBatch(
         context: Context,
         observations: List<ObservationEntity>,
         updatedFieldVisit: FieldSurveyVisitEntity? = null,
@@ -291,7 +291,7 @@ internal object FieldSurveyVisitStore {
         val appContext = context.applicationContext
         val database = SurveyDatabaseProvider.database(appContext)
         val dao = database.surveyDao()
-        database.runInTransaction {
+        SurveyDatabaseProvider.withWriteTransaction(database) {
             if (updatedFieldVisit != null) {
                 val updatedVisit = dao.updateFieldSurveyVisit(updatedFieldVisit)
                 check(updatedVisit == 1) { "Veldbezoek bestaat niet meer (${updatedFieldVisit.id})" }
@@ -328,7 +328,7 @@ internal object FieldSurveyVisitStore {
      * eventueel als enige overgebleven partner terug op `simultaneous = false` en herberekent
      * de onderlinge pijlen indien er nog 2 of meer groepsleden overblijven.
      */
-    fun deleteObservationSafely(
+    suspend fun deleteObservationSafely(
         context: Context,
         observationId: String
     ): Boolean {
@@ -336,12 +336,12 @@ internal object FieldSurveyVisitStore {
         val appContext = context.applicationContext
         val database = SurveyDatabaseProvider.database(appContext)
         val dao = database.surveyDao()
-        return database.runInTransaction<Boolean> {
-            val existing = dao.findObservation(observationId) ?: return@runInTransaction false
+        return SurveyDatabaseProvider.withWriteTransaction(database) {
+            val existing = dao.findObservation(observationId) ?: return@withWriteTransaction false
             val oldGroupId = existing.simultaneousGroupId.trim()
             dao.deleteSimultaneousLinksForObservation(observationId)
             val deleted = dao.deleteObservation(observationId)
-            if (deleted <= 0) return@runInTransaction false
+            if (deleted <= 0) return@withWriteTransaction false
 
             if (oldGroupId.isNotBlank()) {
                 val remaining = dao.getObservationsInSimultaneousGroup(oldGroupId)
@@ -369,7 +369,7 @@ internal object FieldSurveyVisitStore {
      * Haalt eerdere waarnemingen van dezelfde inventarisatienacht op (via [SurveyNightClock])
      * om simultane koppeling (`A ---- B`) in de dialoog aan te bieden.
      */
-    fun recentNightObservations(
+    suspend fun recentNightObservations(
         context: Context,
         surveyDate: String,
         excludeObservationId: String? = null
@@ -384,7 +384,7 @@ internal object FieldSurveyVisitStore {
             .sortedBy { it.createdAtMillis }
     }
 
-    private fun applySimultaneousLinksInTransaction(
+    private suspend fun applySimultaneousLinksInTransaction(
         dao: SurveyDao,
         observation: ObservationEntity,
         linkedSimultaneousIds: List<String>,
@@ -435,7 +435,7 @@ internal object FieldSurveyVisitStore {
             )
         }
 
-        val targets = targetIds.mapNotNull(dao::findObservation)
+        val targets = targetIds.mapNotNull { dao.findObservation(it) }
         if (targets.isEmpty()) {
             if (previousGroupId.isNotBlank()) {
                 observation.simultaneousGroupId = ""
@@ -533,7 +533,7 @@ internal object FieldSurveyVisitStore {
         )
     }
 
-    private fun detachOrphanIfSingleInGroup(
+    private suspend fun detachOrphanIfSingleInGroup(
         dao: SurveyDao,
         groupId: String,
         excludeObservationId: String,
@@ -552,7 +552,7 @@ internal object FieldSurveyVisitStore {
         }
     }
 
-    private fun rebuildSimultaneousLinksInTransaction(
+    private suspend fun rebuildSimultaneousLinksInTransaction(
         dao: SurveyDao,
         groupId: String
     ): List<SimultaneousLinkEntity> {
@@ -582,7 +582,7 @@ internal object FieldSurveyVisitStore {
      * Er wordt geen ronde automatisch bepaald; de ronde wordt pas vastgelegd zodra de gebruiker deze
      * expliciet kiest bij een waarneming of bij het afronden (nulwaarneming / bosuil-afbreking).
      */
-    fun startStationVisit(
+    suspend fun startStationVisit(
         context: Context,
         utmCode: String,
         quadrant: String,
@@ -597,7 +597,7 @@ internal object FieldSurveyVisitStore {
         val database = SurveyDatabaseProvider.database(appContext)
         val dao = database.surveyDao()
 
-        return database.runInTransaction<StationVisitEntity> {
+        return SurveyDatabaseProvider.withWriteTransaction(database) {
             StationVisitEntity().apply {
                 id = UUID.randomUUID().toString()
                 visitId = null
@@ -614,7 +614,7 @@ internal object FieldSurveyVisitStore {
                 this.outcome = StationVisitEntity.OUTCOME_IN_PROGRESS
                 this.notes = ""
                 createdAtMillis = System.currentTimeMillis()
-            }.also(dao::insertStationVisit)
+            }.also { dao.insertStationVisit(it) }
         }.also {
             ObservationDataEvents.notifyChanged()
         }
@@ -625,7 +625,7 @@ internal object FieldSurveyVisitStore {
      * notities) zonder de eenmaal vastgelegde standplaats-coördinaten (`latitude`, `longitude`)
      * te overschrijven. Koppelt het standplaatsbezoek aan de expliciet gekozen [roundNumber].
      */
-    fun finalizeStationVisit(
+    suspend fun finalizeStationVisit(
         context: Context,
         stationVisitId: String,
         endedAtMillis: Long = System.currentTimeMillis(),
@@ -658,7 +658,7 @@ internal object FieldSurveyVisitStore {
         }
         SurveyRoundStore.ensureRound(appContext, resolvedYear, resolvedRound)
 
-        return database.runInTransaction<StationVisitEntity> {
+        return SurveyDatabaseProvider.withWriteTransaction(database) {
             val existing = checkNotNull(dao.findStationVisit(stationVisitId)) {
                 "Standplaatsbezoek bestaat niet meer ($stationVisitId)"
             }
@@ -705,7 +705,7 @@ internal object FieldSurveyVisitStore {
      * Verwijdert een nog lopend (`IN_PROGRESS`) standplaatsbezoek indien de gebruiker het protocol
      * direct afbreekt zonder dat er waarnemingen voor zijn vastgelegd.
      */
-    fun deleteStationVisitIfEmpty(
+    suspend fun deleteStationVisitIfEmpty(
         context: Context,
         stationVisitId: String
     ): Boolean {
@@ -714,10 +714,10 @@ internal object FieldSurveyVisitStore {
         val database = SurveyDatabaseProvider.database(appContext)
         val dao = database.surveyDao()
 
-        return database.runInTransaction<Boolean> {
-            val existing = dao.findStationVisit(stationVisitId) ?: return@runInTransaction false
+        return SurveyDatabaseProvider.withWriteTransaction(database) {
+            val existing = dao.findStationVisit(stationVisitId) ?: return@withWriteTransaction false
             if (existing.outcome != StationVisitEntity.OUTCOME_IN_PROGRESS) {
-                return@runInTransaction false
+                return@withWriteTransaction false
             }
             dao.deleteStationVisit(stationVisitId) > 0
         }.also { deleted ->
@@ -732,7 +732,7 @@ internal object FieldSurveyVisitStore {
      * `ABORTED_WEATHER` of `OBSERVATION`) atomair op in `field_survey_visits` + `station_visits`
      * voor de expliciet gekozen [roundNumber] (1..3).
      */
-    fun recordStationVisit(
+    suspend fun recordStationVisit(
         context: Context,
         utmCode: String,
         quadrant: String,
@@ -756,7 +756,7 @@ internal object FieldSurveyVisitStore {
         val dao = database.surveyDao()
         SurveyRoundStore.ensureRound(appContext, surveyYear, roundNumber)
 
-        return database.runInTransaction<StationVisitEntity> {
+        return SurveyDatabaseProvider.withWriteTransaction(database) {
             val visit = ensureFieldVisitInTransaction(
                 dao = dao,
                 year = surveyYear,
@@ -791,7 +791,7 @@ internal object FieldSurveyVisitStore {
                 moonPhase = weather?.moonPhase.orEmpty()
                 this.notes = notes
                 createdAtMillis = System.currentTimeMillis()
-            }.also(dao::insertStationVisit)
+            }.also { dao.insertStationVisit(it) }
         }.also {
             ObservationDataEvents.notifyChanged()
         }
@@ -801,7 +801,7 @@ internal object FieldSurveyVisitStore {
      * Garandeert een [FieldSurveyVisitEntity] voor `(year, utmCode, roundNumber)` binnen een
      * bestaande Room-transactie (voor de expliciet gekozen telronde).
      */
-    fun ensureFieldVisitInTransaction(
+    suspend fun ensureFieldVisitInTransaction(
         dao: SurveyDao,
         year: Int,
         utmCode: String,
@@ -826,10 +826,10 @@ internal object FieldSurveyVisitStore {
             this.stationLongitude = stationLongitude
             this.startedAtMillis = startedAtMillis
             createdAtMillis = System.currentTimeMillis()
-        }.also(dao::insertFieldSurveyVisit)
+        }.also { dao.insertFieldSurveyVisit(it) }
     }
 
-    fun observationCodesForDate(
+    suspend fun observationCodesForDate(
         context: Context,
         utmCode: String,
         surveyDate: String
@@ -845,7 +845,7 @@ internal object FieldSurveyVisitStore {
      * `field_survey_visits`. Bedoeld om een zachte protocolwaarschuwing te tonen wanneer een
      * gebruiker voor hetzelfde UTM-hok en dezelfde ronde op een andere avond opnieuw telt.
      */
-    fun existingRoundDatesForUtm(
+    suspend fun existingRoundDatesForUtm(
         context: Context,
         year: Int,
         utmCode: String,
@@ -929,7 +929,7 @@ internal object FieldSurveyVisitStore {
         )
     }
 
-    fun resolveProtocolStart(
+    suspend fun resolveProtocolStart(
         context: Context,
         latitude: Double,
         longitude: Double,
@@ -947,7 +947,7 @@ internal object FieldSurveyVisitStore {
         )
     }
 
-    private fun resolveAnchoredStationInTransaction(
+    private suspend fun resolveAnchoredStationInTransaction(
         dao: SurveyDao,
         stationVisitId: String?,
         candidateLatitude: Double,
@@ -992,7 +992,7 @@ internal object FieldSurveyVisitStore {
     private fun normalizeUtmCode(raw: String): String =
         raw.trim().uppercase(java.util.Locale.ROOT).filterNot(Char::isWhitespace)
 
-    private fun codesForDate(
+    private suspend fun codesForDate(
         dao: SurveyDao,
         utmCode: String,
         surveyDate: String

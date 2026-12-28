@@ -78,12 +78,6 @@ android {
         versionName = appVersionName
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-
-        javaCompileOptions {
-            annotationProcessorOptions {
-                arguments += mapOf("room.schemaLocation" to "$projectDir/schemas")
-            }
-        }
     }
 
     buildTypes {
@@ -133,8 +127,6 @@ dependencies {
     androidTestImplementation(libs.androidx.junit)
     implementation(libs.androidx.room.runtime)
     implementation(libs.androidx.room.ktx)
-    annotationProcessor(libs.androidx.room.compiler)
-    annotationProcessor(libs.kotlin.metadata.jvm)
     implementation("org.osmdroid:osmdroid-android:6.1.20")
     implementation("mil.nga:mgrs:2.1.0")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")

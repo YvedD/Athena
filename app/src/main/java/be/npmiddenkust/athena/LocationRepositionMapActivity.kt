@@ -513,11 +513,11 @@ class LocationRepositionMapActivity : AppCompatActivity() {
                     if (editorMode == MODE_REPOSITION_OWLS) {
                         val primary = dao.findObservation(observationId) ?: return@withDb null
                         val visitId = primary.visitId?.takeIf(String::isNotBlank)
-                        val fieldVisit = visitId?.let(dao::findFieldSurveyVisitById)
-                        val sameVisitObs = visitId?.let(dao::getObservationsForVisit).orEmpty()
+                        val fieldVisit = visitId?.let { dao.findFieldSurveyVisitById(it) }
+                        val sameVisitObs = visitId?.let { dao.getObservationsForVisit(it) }.orEmpty()
                         val sameGroupObs = primary.simultaneousGroupId
                             .takeIf(String::isNotBlank)
-                            ?.let(dao::getObservationsInSimultaneousGroup)
+                            ?.let { dao.getObservationsInSimultaneousGroup(it) }
                             .orEmpty()
                         val refMillis = primary.observedAtMillis.takeIf { it > 0L }
                             ?: primary.createdAtMillis.takeIf { it > 0L }
@@ -540,7 +540,7 @@ class LocationRepositionMapActivity : AppCompatActivity() {
                                 )
                             )
 
-                        val visitStations = visitId?.let(dao::getStationVisitsForVisit).orEmpty()
+                        val visitStations = visitId?.let { dao.getStationVisitsForVisit(it) }.orEmpty()
                         val fallbackStation = resolveStationPointFromObservation(primary)
                             ?: allRelated.firstNotNullOfOrNull(::resolveStationPointFromObservation)
                             ?: resolveStationPointFromFieldVisit(fieldVisit)
@@ -568,11 +568,11 @@ class LocationRepositionMapActivity : AppCompatActivity() {
                         if (observationId.isNotEmpty()) {
                             val primary = dao.findObservation(observationId) ?: return@withDb null
                             val visitId = primary.visitId?.takeIf(String::isNotBlank)
-                            val fieldVisit = visitId?.let(dao::findFieldSurveyVisitById)
-                            val allVisitObs = visitId?.let(dao::getObservationsForVisit)
+                            val fieldVisit = visitId?.let { dao.findFieldSurveyVisitById(it) }
+                            val allVisitObs = visitId?.let { dao.getObservationsForVisit(it) }
                                 .orEmpty()
                                 .ifEmpty { listOf(primary) }
-                            val allVisitStations = visitId?.let(dao::getStationVisitsForVisit).orEmpty()
+                            val allVisitStations = visitId?.let { dao.getStationVisitsForVisit(it) }.orEmpty()
 
                             val anchorPos = resolveStationPointFromObservation(primary)
                                 ?: resolveStationPointFromFieldVisit(fieldVisit)
@@ -629,9 +629,9 @@ class LocationRepositionMapActivity : AppCompatActivity() {
                             val primaryStation = dao.findStationVisit(stationVisitId)
                                 ?: return@withDb null
                             val visitId = primaryStation.visitId?.takeIf(String::isNotBlank)
-                            val fieldVisit = visitId?.let(dao::findFieldSurveyVisitById)
-                            val allVisitObs = visitId?.let(dao::getObservationsForVisit).orEmpty()
-                            val allVisitStations = visitId?.let(dao::getStationVisitsForVisit)
+                            val fieldVisit = visitId?.let { dao.findFieldSurveyVisitById(it) }
+                            val allVisitObs = visitId?.let { dao.getObservationsForVisit(it) }.orEmpty()
+                            val allVisitStations = visitId?.let { dao.getStationVisitsForVisit(it) }
                                 .orEmpty()
                                 .ifEmpty { listOf(primaryStation) }
 
@@ -1433,7 +1433,7 @@ class LocationRepositionMapActivity : AppCompatActivity() {
 
                             val updatedFieldVisit = linkedFieldVisit?.id
                                 ?.takeIf(String::isNotBlank)
-                                ?.let(dao::findFieldSurveyVisitById)
+                                ?.let { dao.findFieldSurveyVisitById(it) }
                                 ?.apply {
                                     stationLatitude = newStation.latitude
                                     stationLongitude = newStation.longitude

@@ -469,7 +469,7 @@ class ObservationManagerActivity : AppCompatActivity() {
                             val obs = dao.findObservation(targetRecordId) ?: return@withDb null
                             val visit = obs.visitId
                                 ?.takeIf(String::isNotBlank)
-                                ?.let(dao::findFieldSurveyVisitById)
+                                ?.let { dao.findFieldSurveyVisitById(it) }
                             val refMillis = obs.observedAtMillis.takeIf { it > 0L }
                                 ?: obs.createdAtMillis.takeIf { it > 0L }
                                 ?: System.currentTimeMillis()
@@ -483,17 +483,17 @@ class ObservationManagerActivity : AppCompatActivity() {
                             }
                             val sameVisitObs = obs.visitId
                                 ?.takeIf(String::isNotBlank)
-                                ?.let(dao::getObservationsForVisit)
+                                ?.let { dao.getObservationsForVisit(it) }
                                 .orEmpty()
                             val sameVisitStations = obs.visitId
                                 ?.takeIf(String::isNotBlank)
-                                ?.let(dao::getStationVisitsForVisit)
+                                ?.let { dao.getStationVisitsForVisit(it) }
                                 .orEmpty()
                             val otherCount = sameVisitObs.count { it.id != obs.id } + sameVisitStations.size
 
                             val sameGroupObs = obs.simultaneousGroupId
                                 .takeIf(String::isNotBlank)
-                                ?.let(dao::getObservationsInSimultaneousGroup)
+                                ?.let { dao.getObservationsInSimultaneousGroup(it) }
                                 .orEmpty()
                             val related = (sameVisitObs + sameGroupObs)
                                 .filter { it.id != obs.id }
@@ -543,7 +543,7 @@ class ObservationManagerActivity : AppCompatActivity() {
                             val visitRecord = dao.findStationVisit(targetRecordId) ?: return@withDb null
                             val fieldVisit = visitRecord.visitId
                                 ?.takeIf(String::isNotBlank)
-                                ?.let(dao::findFieldSurveyVisitById)
+                                ?.let { dao.findFieldSurveyVisitById(it) }
                             val yearVisits = if (visitRecord.utmCode.isNotBlank()) {
                                 dao.getFieldSurveyVisitsForUtm(visitRecord.surveyYear, visitRecord.utmCode)
                             } else {
@@ -551,11 +551,11 @@ class ObservationManagerActivity : AppCompatActivity() {
                             }
                             val sameVisitObs = visitRecord.visitId
                                 ?.takeIf(String::isNotBlank)
-                                ?.let(dao::getObservationsForVisit)
+                                ?.let { dao.getObservationsForVisit(it) }
                                 .orEmpty()
                             val sameVisitStations = visitRecord.visitId
                                 ?.takeIf(String::isNotBlank)
-                                ?.let(dao::getStationVisitsForVisit)
+                                ?.let { dao.getStationVisitsForVisit(it) }
                                 .orEmpty()
                             val otherCount = sameVisitObs.size + sameVisitStations.count { it.id != visitRecord.id }
                             val existingRoundDates = if (visitRecord.utmCode.isNotBlank()) {
@@ -1669,7 +1669,7 @@ class ObservationManagerActivity : AppCompatActivity() {
                 SurveyDatabaseProvider.withDb(appContext) { db ->
                     val dao = db.surveyDao()
                     SurveyRoundStore.ensureRound(appContext, targetSurveyYear, targetRound)
-                    db.runInTransaction {
+                    SurveyDatabaseProvider.withWriteTransaction(db) {
                         val resolvedUtm = edited.utmCode.trim()
                         if (resolvedUtm.isNotBlank()) {
                             val fieldVisit = FieldSurveyVisitStore.ensureFieldVisitInTransaction(

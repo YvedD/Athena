@@ -3030,7 +3030,7 @@ class MapFragment : Fragment() {
         }
     }
 
-    private fun importLegacyObservations(
+    private suspend fun importLegacyObservations(
         context: android.content.Context,
         dao: be.npmiddenkust.athena.data.SurveyDao
     ): Boolean {

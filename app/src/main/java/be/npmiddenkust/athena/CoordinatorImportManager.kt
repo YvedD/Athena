@@ -433,7 +433,7 @@ internal object CoordinatorImportManager {
             val dao = db.coordinatorDao()
             var commitResult: ImportCommitResult? = null
 
-            db.runInTransaction {
+            SurveyDatabaseProvider.withWriteTransaction(db) {
                 val effectiveStrategy = if (strategy == ImportStrategy.MERGE_PARTIAL && preview.existingSubmission == null) {
                     ImportStrategy.REPLACE_OBSERVER
                 } else {
@@ -698,7 +698,7 @@ internal object CoordinatorImportManager {
         return null to false
     }
 
-    private fun allocateUniqueObserverKey(
+    private suspend fun allocateUniqueObserverKey(
         dao: be.npmiddenkust.athena.data.CoordinatorDao,
         baseKey: String
     ): String {

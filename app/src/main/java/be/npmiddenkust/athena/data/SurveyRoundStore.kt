@@ -3,7 +3,6 @@ package be.npmiddenkust.athena.data
 import android.content.Context
 import be.npmiddenkust.athena.UserProfile
 import be.npmiddenkust.athena.UserProfileStore
-import kotlinx.coroutines.runBlocking
 import org.json.JSONArray
 import org.json.JSONObject
 import java.text.SimpleDateFormat
@@ -12,13 +11,13 @@ import java.util.Locale
 import java.util.UUID
 
 internal object SurveyRoundStore {
-    fun ensureRound(context: Context, year: Int, number: Int): SurveyRoundEntity {
+    suspend fun ensureRound(context: Context, year: Int, number: Int): SurveyRoundEntity {
         require(number in 1..3)
         val dao = SurveyDatabaseProvider.database(context).surveyDao()
         dao.findRound(year, number)?.let { return it }
 
-        val profile = runBlocking { UserProfileStore.read(context.applicationContext) }
-        return buildRoundEntity(year, number, profile).also(dao::saveRound)
+        val profile = UserProfileStore.read(context.applicationContext)
+        return buildRoundEntity(year, number, profile).also { dao.saveRound(it) }
     }
 
     suspend fun ensureRoundSuspend(
@@ -37,7 +36,7 @@ internal object SurveyRoundStore {
         return SurveyDatabaseProvider.withDb(appContext) { db ->
             val dao = db.surveyDao()
             dao.findRound(year, number)?.let { return@withDb it }
-            buildRoundEntity(year, number, profile).also(dao::saveRound)
+            buildRoundEntity(year, number, profile).also { dao.saveRound(it) }
         }
     }
 
@@ -63,7 +62,7 @@ internal object SurveyRoundStore {
         }
     }
 
-    fun saveFormRound(context: Context, year: Int, data: JSONObject): SurveyRoundEntity {
+    suspend fun saveFormRound(context: Context, year: Int, data: JSONObject): SurveyRoundEntity {
         val number = data.optInt("ronde", 1).coerceIn(1, 3)
         val dao = SurveyDatabaseProvider.database(context).surveyDao()
         val now = System.currentTimeMillis()
