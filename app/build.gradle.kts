@@ -134,6 +134,7 @@ dependencies {
     implementation(libs.androidx.room.runtime)
     implementation(libs.androidx.room.ktx)
     annotationProcessor(libs.androidx.room.compiler)
+    annotationProcessor(libs.kotlin.metadata.jvm)
     implementation("org.osmdroid:osmdroid-android:6.1.20")
     implementation("mil.nga:mgrs:2.1.0")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")

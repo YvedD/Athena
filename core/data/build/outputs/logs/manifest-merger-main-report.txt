@@ -1,13 +1,13 @@
 -- Merging decision tree log ---
 manifest
-ADDED from C:\Users\ydsds\AndroidStudioProjects\Athena\core\data\build\intermediates\tmp\ProcessLibraryManifest\tempAndroidManifest3815802596538367111.xml:2:13-83
-INJECTED from C:\Users\ydsds\AndroidStudioProjects\Athena\core\data\build\intermediates\tmp\ProcessLibraryManifest\tempAndroidManifest3815802596538367111.xml:2:13-83
+ADDED from C:\Users\ydsds\AndroidStudioProjects\Athena\core\data\build\intermediates\tmp\ProcessLibraryManifest\tempAndroidManifest9696415916934886773.xml:2:13-83
+INJECTED from C:\Users\ydsds\AndroidStudioProjects\Athena\core\data\build\intermediates\tmp\ProcessLibraryManifest\tempAndroidManifest9696415916934886773.xml:2:13-83
 	package
-		INJECTED from C:\Users\ydsds\AndroidStudioProjects\Athena\core\data\build\intermediates\tmp\ProcessLibraryManifest\tempAndroidManifest3815802596538367111.xml
+		INJECTED from C:\Users\ydsds\AndroidStudioProjects\Athena\core\data\build\intermediates\tmp\ProcessLibraryManifest\tempAndroidManifest9696415916934886773.xml
 	xmlns:android
-		ADDED from C:\Users\ydsds\AndroidStudioProjects\Athena\core\data\build\intermediates\tmp\ProcessLibraryManifest\tempAndroidManifest3815802596538367111.xml:2:23-81
+		ADDED from C:\Users\ydsds\AndroidStudioProjects\Athena\core\data\build\intermediates\tmp\ProcessLibraryManifest\tempAndroidManifest9696415916934886773.xml:2:23-81
 uses-sdk
-INJECTED from C:\Users\ydsds\AndroidStudioProjects\Athena\core\data\build\intermediates\tmp\ProcessLibraryManifest\tempAndroidManifest3815802596538367111.xml reason: use-sdk injection requested
-INJECTED from C:\Users\ydsds\AndroidStudioProjects\Athena\core\data\build\intermediates\tmp\ProcessLibraryManifest\tempAndroidManifest3815802596538367111.xml
+INJECTED from C:\Users\ydsds\AndroidStudioProjects\Athena\core\data\build\intermediates\tmp\ProcessLibraryManifest\tempAndroidManifest9696415916934886773.xml reason: use-sdk injection requested
+INJECTED from C:\Users\ydsds\AndroidStudioProjects\Athena\core\data\build\intermediates\tmp\ProcessLibraryManifest\tempAndroidManifest9696415916934886773.xml
 	android:minSdkVersion
-		INJECTED from C:\Users\ydsds\AndroidStudioProjects\Athena\core\data\build\intermediates\tmp\ProcessLibraryManifest\tempAndroidManifest3815802596538367111.xml
+		INJECTED from C:\Users\ydsds\AndroidStudioProjects\Athena\core\data\build\intermediates\tmp\ProcessLibraryManifest\tempAndroidManifest9696415916934886773.xml
