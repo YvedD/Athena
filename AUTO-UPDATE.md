@@ -4,7 +4,7 @@ Dit document beschrijft nauwkeurig hoe VT5 nieuwe versies opspoort, de gebruiker
 
 ## 0. Samenvatting in één alinea
 
-De APK's staan als bestanden in **één vaste GitHub Release** (tag `VoiceTally-AI`). De app vraagt de publieke GitHub-API naar de assets van die release, leest de versie uit de **bestandsnaam**, vergelijkt die met de geïnstalleerde versie en toont een rode badge plus een eenmalige dialoog. Bij "Nu updaten" downloadt de app de APK naar de cache, controleert de pakketnaam, en geeft de APK via `FileProvider` aan de Android-pakketinstaller. De gebruiker bevestigt in het systeemvenster. Na de installatie ruimt een `MY_PACKAGE_REPLACED`-receiver op en toont een melding.
+De APK's staan als bestanden in **één vaste GitHub Release** (tag `Athena`). De app vraagt de publieke GitHub-API naar de assets van die release, leest de versie uit de **bestandsnaam**, vergelijkt die met de geïnstalleerde versie en toont een rode badge plus een eenmalige dialoog. Bij "Nu updaten" downloadt de app de APK naar de cache, controleert de pakketnaam, en geeft de APK via `FileProvider` aan de Android-pakketinstaller. De gebruiker bevestigt in het systeemvenster. Na de installatie ruimt een `MY_PACKAGE_REPLACED`-receiver op en toont een melding.
 
 ```mermaid
 flowchart TD
