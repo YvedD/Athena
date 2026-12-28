@@ -310,6 +310,7 @@ fun GlassChip(
     enabled: Boolean = true,
     useRedLightStyle: Boolean = AthenaGlassTheme.nightVisionMode == NightVisionMode.RED_LIGHT,
     leadingIcon: (@Composable () -> Unit)? = null,
+    trailingIcon: (@Composable () -> Unit)? = null,
 ) {
     val colors = AthenaGlassTheme.colors
     val shape = RoundedCornerShape(GlassRadii.Pill)
@@ -376,6 +377,10 @@ fun GlassChip(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
+            if (trailingIcon != null) {
+                Spacer(modifier = Modifier.width(6.dp))
+                trailingIcon()
+            }
         }
     }
 }

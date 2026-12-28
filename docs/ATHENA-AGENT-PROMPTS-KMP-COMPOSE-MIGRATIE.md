@@ -497,7 +497,7 @@ STRIKTE BOUW-, TEST- & CREDITREGELS:
 - Eindig je antwoord met exact deze herinnering voor mij:
   "Laatste acties voor jou: 1) test Instellingen & Waarnemingenlijst op je toestel, 2) voer zelf `git commit` & `git push` uit, 3) vraag je credits op via `/usage`, 4) open een nieuwe chat — **Voor stap 3.3: zet het model op Gemini Neon - Medium**."
 ```
-
+## TOT HIER AFGEWERKT - einde reguliere credits !! In de week van 01-02-2027 verder doen !!
 ---
 
 ## Stap 3.3 — God-bestand `ObservationManagerActivity` (1.963 r.) + `ObservationEditorDialog` (997 r.) opsplitsen & naar Compose

@@ -112,17 +112,107 @@ internal object OfflineMapCacheManager {
         zoomMax: Int = 16,
         onProgress: (Int, Int) -> Unit
     ): TileDownloadResult {
-        require(blocks.isNotEmpty()) { "Selecteer minstens één UTM-hok om offline op te slaan." }
-        require(zoomMin <= zoomMax) { "Ongeldig zoombereik ($zoomMin..$zoomMax)." }
-
-        val appContext = context.applicationContext ?: context
         val (activeSource, mapTileWriter) = withContext(Dispatchers.Main.immediate) {
             val provider = mapView.tileProvider
             val source = provider?.tileSource as? OnlineTileSourceBase
             val writer = provider?.tileWriter
             source to writer
         }
+        return downloadTilesInternal(
+            context = context,
+            blocks = blocks,
+            activeSource = activeSource,
+            externalTileWriter = mapTileWriter,
+            zoomMin = zoomMin,
+            zoomMax = zoomMax,
+            onProgress = onProgress
+        )
+    }
 
+    /**
+     * Downloadt kaarttegels rechtstreeks voor een reeks 1 × 1 km UTM-hokcodes zonder MapView
+     * (bv. vanuit het Instellingenscherm).
+     */
+    suspend fun downloadTilesForBlockCodes(
+        context: Context,
+        blockCodes: Set<String>,
+        zoomMin: Int = 13,
+        zoomMax: Int = 16,
+        onProgress: (Int, Int) -> Unit
+    ): TileDownloadResult {
+        val blocks = AssignedRouteGeometry.fromCodes(blockCodes)
+        return downloadTilesInternal(
+            context = context,
+            blocks = blocks,
+            activeSource = null,
+            externalTileWriter = null,
+            zoomMin = zoomMin,
+            zoomMax = zoomMax,
+            onProgress = onProgress
+        )
+    }
+
+    /**
+     * Berekent de huidige bestandsgrootte (in bytes) van de lokale osmdroid-tegelcache en
+     * gecachete routepolylijn op een achtergrondthread.
+     */
+    suspend fun readCacheSizeBytes(context: Context): Long = withContext(Dispatchers.IO) {
+        val appContext = context.applicationContext ?: context
+        applyConfigurationDefaults(appContext)
+        val baseDir = Configuration.getInstance().osmdroidBasePath
+            ?: File(appContext.cacheDir, OSMDROID_DIR_NAME)
+        val dirBytes = if (baseDir.exists()) {
+            baseDir.walkTopDown().filter { it.isFile }.sumOf { it.length() }
+        } else {
+            0L
+        }
+        val routeFile = File(appContext.filesDir, CACHED_ROUTE_FILE_NAME)
+        val routeBytes = if (routeFile.exists()) routeFile.length() else 0L
+        (dirBytes + routeBytes).coerceAtLeast(0L)
+    }
+
+    /**
+     * Wist de volledige lokale offline kaarttegelcache en gecachete routepolylijn.
+     */
+    suspend fun clearCache(context: Context) = withContext(Dispatchers.IO) {
+        val appContext = context.applicationContext ?: context
+        configure(appContext)
+        runCatching {
+            val writer = SqlTileWriter()
+            try {
+                writer.purgeCache()
+            } finally {
+                writer.onDetach()
+            }
+        }
+        val baseDir = Configuration.getInstance().osmdroidBasePath
+            ?: File(appContext.cacheDir, OSMDROID_DIR_NAME)
+        if (baseDir.exists()) {
+            baseDir.walkBottomUp().forEach { entry ->
+                if (entry != baseDir) runCatching { entry.delete() }
+            }
+        }
+        val tileCacheDir = Configuration.getInstance().osmdroidTileCache
+            ?: File(baseDir, OSMDROID_TILES_DIR_NAME)
+        if (!tileCacheDir.exists()) {
+            tileCacheDir.mkdirs()
+        }
+        runCatching { File(appContext.filesDir, CACHED_ROUTE_FILE_NAME).delete() }
+    }
+
+    private suspend fun downloadTilesInternal(
+        context: Context,
+        blocks: List<AssignedBlockGeometry>,
+        activeSource: OnlineTileSourceBase?,
+        externalTileWriter: IFilesystemCache?,
+        zoomMin: Int,
+        zoomMax: Int,
+        onProgress: (Int, Int) -> Unit
+    ): TileDownloadResult {
+        require(blocks.isNotEmpty()) { "Selecteer minstens één UTM-hok om offline op te slaan." }
+        require(zoomMin <= zoomMax) { "Ongeldig zoombereik ($zoomMin..$zoomMax)." }
+
+        val appContext = context.applicationContext ?: context
         return withContext(Dispatchers.IO) {
             configure(appContext)
 
@@ -147,7 +237,8 @@ internal object OfflineMapCacheManager {
                 return@withContext TileDownloadResult(0, 0, 0, 0)
             }
 
-            val tileWriter: IFilesystemCache = mapTileWriter ?: SqlTileWriter()
+            val ownedWriter = if (externalTileWriter == null) SqlTileWriter() else null
+            val tileWriter: IFilesystemCache = externalTileWriter ?: checkNotNull(ownedWriter)
             val httpClient = AndroidOkHttpClient.clientFor(
                 context = appContext,
                 readTimeoutSeconds = 20L,
@@ -162,37 +253,41 @@ internal object OfflineMapCacheManager {
             var alreadyCached = 0
             var failed = 0
 
-            for ((source, tileIndex) in tileWork) {
-                currentCoroutineContext().ensureActive()
+            try {
+                for ((source, tileIndex) in tileWork) {
+                    currentCoroutineContext().ensureActive()
 
-                val cached = runCatching { tileWriter.exists(source, tileIndex) }.getOrDefault(false)
-                var didNetworkCall = false
-                if (cached) {
-                    alreadyCached++
-                } else {
-                    didNetworkCall = true
-                    val success = downloadAndStoreTile(
-                        httpClient = httpClient,
-                        tileWriter = tileWriter,
-                        source = source,
-                        tileIndex = tileIndex,
-                        userAgent = userAgent
-                    )
-                    if (success) {
-                        downloaded++
+                    val cached = runCatching { tileWriter.exists(source, tileIndex) }.getOrDefault(false)
+                    var didNetworkCall = false
+                    if (cached) {
+                        alreadyCached++
                     } else {
-                        failed++
+                        didNetworkCall = true
+                        val success = downloadAndStoreTile(
+                            httpClient = httpClient,
+                            tileWriter = tileWriter,
+                            source = source,
+                            tileIndex = tileIndex,
+                            userAgent = userAgent
+                        )
+                        if (success) {
+                            downloaded++
+                        } else {
+                            failed++
+                        }
+                    }
+
+                    processed++
+                    withContext(Dispatchers.Main) {
+                        onProgress(processed, total)
+                    }
+
+                    if (didNetworkCall && processed < total) {
+                        delay(TILE_REQUEST_DELAY_MS.milliseconds)
                     }
                 }
-
-                processed++
-                withContext(Dispatchers.Main) {
-                    onProgress(processed, total)
-                }
-
-                if (didNetworkCall && processed < total) {
-                    delay(TILE_REQUEST_DELAY_MS.milliseconds)
-                }
+            } finally {
+                runCatching { ownedWriter?.onDetach() }
             }
 
             TileDownloadResult(
