@@ -48,7 +48,8 @@
           "org.jetbrains.compose.ui:ui",
           "org.jetbrains.compose.components:components-resources",
           "org.jetbrains.compose.ui:ui-tooling-preview",
-          "org.maplibre.compose:maplibre-compose"
+          "org.maplibre.compose:maplibre-compose",
+          "org.jetbrains.kotlinx:kotlinx-serialization-json"
         ],
         "sourceSetCInteropMetadataDirectory": "appleMain-cinterop",
         "binaryLayout": "klib",
@@ -66,7 +67,8 @@
           "org.jetbrains.compose.components:components-resources",
           "org.jetbrains.kotlin:kotlin-stdlib",
           "org.jetbrains.compose.ui:ui-tooling-preview",
-          "org.maplibre.compose:maplibre-compose"
+          "org.maplibre.compose:maplibre-compose",
+          "org.jetbrains.kotlinx:kotlinx-serialization-json"
         ],
         "binaryLayout": "klib"
       },
@@ -83,7 +85,8 @@
           "org.jetbrains.compose.ui:ui",
           "org.jetbrains.compose.components:components-resources",
           "org.jetbrains.compose.ui:ui-tooling-preview",
-          "org.maplibre.compose:maplibre-compose"
+          "org.maplibre.compose:maplibre-compose",
+          "org.jetbrains.kotlinx:kotlinx-serialization-json"
         ],
         "sourceSetCInteropMetadataDirectory": "iosMain-cinterop",
         "binaryLayout": "klib",
@@ -102,7 +105,8 @@
           "org.jetbrains.compose.ui:ui",
           "org.jetbrains.compose.components:components-resources",
           "org.jetbrains.compose.ui:ui-tooling-preview",
-          "org.maplibre.compose:maplibre-compose"
+          "org.maplibre.compose:maplibre-compose",
+          "org.jetbrains.kotlinx:kotlinx-serialization-json"
         ],
         "sourceSetCInteropMetadataDirectory": "nativeMain-cinterop",
         "binaryLayout": "klib",
