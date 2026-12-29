@@ -1,9 +1,6 @@
 package be.npmiddenkust.athena
 
 import android.content.Context
-import android.graphics.Color
-import android.graphics.ColorMatrix
-import android.graphics.ColorMatrixColorFilter
 import android.view.View
 import android.view.ViewGroup
 import android.view.Window
@@ -15,9 +12,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
-import org.osmdroid.tileprovider.tilesource.TileSourceFactory
-import org.osmdroid.views.MapView
-import org.osmdroid.views.overlay.TilesOverlay
 import java.time.ZoneOffset
 import java.time.ZonedDateTime
 import kotlin.math.asin
@@ -33,7 +27,6 @@ object NightVisionHelper {
     }
 
     private const val RED_LIGHT_SCREEN_BRIGHTNESS = 0.12f
-    private const val RED_LIGHT_TILE_LUMINANCE_SCALE = 0.62f
     private const val RED_SCRIM_TAG = "athena_night_vision_red_scrim"
 
     // Referentiecoördinaten België / Middenkust (~51.23°N, 2.98°E) voor schemeringsschatting
@@ -41,13 +34,6 @@ object NightVisionHelper {
     private const val BELGIUM_LONGITUDE_DEG = 2.98
     private const val EVENING_FALLBACK_START_HOUR = 17
     private const val MORNING_FALLBACK_END_HOUR = 7
-
-    private val LOADING_BG_DAY = Color.rgb(216, 208, 208)
-    private val LOADING_LINE_DAY = Color.rgb(200, 192, 192)
-    private val LOADING_BG_DARK = Color.rgb(14, 18, 24)
-    private val LOADING_LINE_DARK = Color.rgb(30, 38, 48)
-    private val LOADING_BG_RED_LIGHT = Color.rgb(12, 0, 0)
-    private val LOADING_LINE_RED_LIGHT = Color.rgb(38, 0, 0)
 
     private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -77,10 +63,6 @@ object NightVisionHelper {
         cachedSavedMode = savedRaw?.let { runCatching { MapThemeMode.valueOf(it) }.getOrNull() }
         cachedLastNonRedMode = lastNonRedRaw?.let { runCatching { MapThemeMode.valueOf(it) }.getOrNull() }
         cacheLoaded = true
-    }
-
-    private val cachedRedLightTileFilter: ColorMatrixColorFilter by lazy {
-        buildRedLightTileColorFilter()
     }
 
     /**
@@ -156,73 +138,6 @@ object NightVisionHelper {
         }
         ensureCacheLoaded(context)
         return if (cachedLastNonRedMode == MapThemeMode.DARK) MapThemeMode.DARK else MapThemeMode.DAY
-    }
-
-    /**
-     * Roodlicht-filter voor osmdroid [TilesOverlay]:
-     * inverteert de luminantie van lichte kaarttegels naar een dieprood kanaal
-     * met gereduceerde helderheid (G = 0, B = 0) om scotopisch nachtzicht te bewaren.
-     */
-    fun createRedLightTileColorFilter(): ColorMatrixColorFilter = cachedRedLightTileFilter
-
-    private fun buildRedLightTileColorFilter(): ColorMatrixColorFilter {
-        val s = RED_LIGHT_TILE_LUMINANCE_SCALE
-        val matrix = ColorMatrix(
-            floatArrayOf(
-                -0.299f * s, -0.587f * s, -0.114f * s, 0f, 255f * s,
-                0f, 0f, 0f, 0f, 0f,
-                0f, 0f, 0f, 0f, 0f,
-                0f, 0f, 0f, 1f, 0f
-            )
-        )
-        return ColorMatrixColorFilter(matrix)
-    }
-
-    /**
-     * Past tegelbron, kleurfilter en donkere laadachtergrond toe op elke osmdroid [MapView].
-     */
-    fun applyToMapView(
-        mapView: MapView,
-        mode: MapThemeMode,
-        isSatellite: Boolean = false
-    ) {
-        val targetSource = when {
-            isSatellite -> AthenaMapTileSources.satellite
-            mode == MapThemeMode.DAY -> AthenaMapTileSources.openTopoMap
-            else -> TileSourceFactory.MAPNIK
-        }
-        if (mapView.tileProvider.tileSource.name() != targetSource.name()) {
-            mapView.setTileSource(targetSource)
-        }
-
-        val tilesOverlay = mapView.overlayManager.tilesOverlay
-        when {
-            isSatellite -> {
-                tilesOverlay.setColorFilter(null)
-                tilesOverlay.loadingBackgroundColor = LOADING_BG_DARK
-                tilesOverlay.loadingLineColor = LOADING_LINE_DARK
-                mapView.setBackgroundColor(LOADING_BG_DARK)
-            }
-            mode == MapThemeMode.RED_LIGHT -> {
-                tilesOverlay.setColorFilter(createRedLightTileColorFilter())
-                tilesOverlay.loadingBackgroundColor = LOADING_BG_RED_LIGHT
-                tilesOverlay.loadingLineColor = LOADING_LINE_RED_LIGHT
-                mapView.setBackgroundColor(LOADING_BG_RED_LIGHT)
-            }
-            mode == MapThemeMode.DARK -> {
-                tilesOverlay.setColorFilter(TilesOverlay.INVERT_COLORS)
-                tilesOverlay.loadingBackgroundColor = LOADING_BG_DARK
-                tilesOverlay.loadingLineColor = LOADING_LINE_DARK
-                mapView.setBackgroundColor(LOADING_BG_DARK)
-            }
-            else -> {
-                tilesOverlay.setColorFilter(null)
-                tilesOverlay.loadingBackgroundColor = LOADING_BG_DAY
-                tilesOverlay.loadingLineColor = LOADING_LINE_DAY
-                mapView.setBackgroundColor(LOADING_BG_DAY)
-            }
-        }
-        mapView.invalidate()
     }
 
     /**

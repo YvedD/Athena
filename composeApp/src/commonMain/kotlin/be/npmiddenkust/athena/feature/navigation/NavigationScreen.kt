@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -48,6 +49,7 @@ fun NavigationScreen(
     modifier: Modifier = Modifier,
 ) {
     val colors = AthenaGlassTheme.colors
+    val isTablet = AthenaGlassTheme.isTabletLayout
     val scene = remember(
         uiState.mapLayer,
         uiState.currentLocation,
@@ -80,7 +82,10 @@ fun NavigationScreen(
             // Bovenste Glassmorph navigatiepaneel
             GlassCard(
                 modifier = Modifier
-                    .align(Alignment.TopCenter)
+                    .align(if (isTablet) Alignment.TopStart else Alignment.TopCenter)
+                    .then(
+                        if (isTablet) Modifier.widthIn(max = GlassDimensions.TabletMapPanelMaxWidth) else Modifier,
+                    )
                     .fillMaxWidth()
                     .padding(12.dp),
                 cornerRadius = GlassRadii.Card,
@@ -150,7 +155,10 @@ fun NavigationScreen(
             // Onderste Glassmorph actiepaneel ("Volgend richtpunt" + "Navigatie afsluiten")
             GlassCard(
                 modifier = Modifier
-                    .align(Alignment.BottomCenter)
+                    .align(if (isTablet) Alignment.BottomStart else Alignment.BottomCenter)
+                    .then(
+                        if (isTablet) Modifier.widthIn(max = GlassDimensions.TabletMapPanelMaxWidth) else Modifier,
+                    )
                     .fillMaxWidth()
                     .padding(12.dp),
                 cornerRadius = GlassRadii.Panel,

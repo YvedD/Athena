@@ -65,6 +65,7 @@ class SimultaneousPlacementCoordinator(
         surveyDate: String,
         protocolStartedAtMillis: Long,
         isProtocolObservation: Boolean,
+        includeFirstObservationAsPlaced: Boolean = true,
     ): SimultaneousPlacementSession? {
         if (totalExpectedCount < 2) return null
 
@@ -86,7 +87,7 @@ class SimultaneousPlacementCoordinator(
         }
 
         val placed = buildList {
-            if (FieldMapHelpers.hasValidCoordinates(firstObservation)) {
+            if (includeFirstObservationAsPlaced && FieldMapHelpers.hasValidCoordinates(firstObservation)) {
                 add(
                     FieldMapHelpers.cloneObservationEntity(template).apply {
                         id = firstObservation.id.ifBlank { Uuid.random().toString() }
@@ -179,10 +180,9 @@ class SimultaneousPlacementCoordinator(
 
         val trimmedExtra = pointNotes.trim()
         val combinedNotes = when {
-            trimmedExtra.isNotEmpty() && pending.templateNotes.isNotEmpty() ->
-                "${pending.templateNotes} · $trimmedExtra"
-            trimmedExtra.isNotEmpty() -> trimmedExtra
-            else -> pending.templateNotes
+            trimmedExtra.isEmpty() -> pending.templateNotes
+            pending.templateNotes.isEmpty() || trimmedExtra == pending.templateNotes -> trimmedExtra
+            else -> "${pending.templateNotes} · $trimmedExtra"
         }
 
         val nextObservation = FieldMapHelpers.cloneObservationEntity(session.templateObservation).apply {
@@ -232,7 +232,7 @@ class SimultaneousPlacementCoordinator(
     }
 
     /**
-     * Maakt het laatst geplaatste exemplaar ongedaan zolang exemplaar 1 behouden blijft.
+     * Maakt het laatst geplaatste exemplaar ongedaan zodat de gebruiker dat punt opnieuw kan prikken.
      */
     fun undoLastPoint(session: SimultaneousPlacementSession): Pair<SimultaneousPlacementSession, Int>? {
         if (!session.canUndoLast) return null

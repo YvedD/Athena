@@ -56,7 +56,9 @@ val releaseKeyPassword = signingProp("ATHENA_SIGNING_KEY_PASSWORD")
 android {
     namespace = "be.npmiddenkust.athena"
     compileSdk {
-        version = release(37)
+        version = release(37) {
+            minorApiLevel = 2
+        }
     }
 
     signingConfigs {
@@ -127,7 +129,6 @@ dependencies {
     androidTestImplementation(libs.androidx.junit)
     implementation(libs.androidx.room.runtime)
     implementation(libs.androidx.room.ktx)
-    implementation("org.osmdroid:osmdroid-android:6.1.20")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
 }
 

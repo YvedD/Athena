@@ -61,9 +61,9 @@
         "dependsOn": [],
         "moduleDependency": [
           "Athena.core:domain",
-          "org.jetbrains.kotlin:kotlin-stdlib",
           "androidx.room:room-runtime",
           "androidx.sqlite:sqlite-bundled",
+          "org.jetbrains.kotlin:kotlin-stdlib",
           "org.jetbrains.kotlinx:kotlinx-coroutines-core",
           "org.jetbrains.kotlinx:kotlinx-serialization-json",
           "org.jetbrains.kotlinx:kotlinx-datetime",

@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -54,8 +55,11 @@ internal fun RepositionHeaderCard(
     modifier: Modifier = Modifier,
 ) {
     val colors = AthenaGlassTheme.colors
+    val isTablet = AthenaGlassTheme.isTabletLayout
     GlassCard(
-        modifier = modifier,
+        modifier = modifier.then(
+            if (isTablet) Modifier.widthIn(max = GlassDimensions.TabletMapPanelMaxWidth) else Modifier,
+        ),
         cornerRadius = GlassRadii.DialogCompact,
         showTopHighlight = true,
         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
@@ -147,8 +151,11 @@ internal fun RepositionBottomPanel(
     modifier: Modifier = Modifier,
 ) {
     val colors = AthenaGlassTheme.colors
+    val isTablet = AthenaGlassTheme.isTabletLayout
     GlassCard(
-        modifier = modifier,
+        modifier = modifier.then(
+            if (isTablet) Modifier.widthIn(max = GlassDimensions.TabletMapPanelMaxWidth) else Modifier,
+        ),
         cornerRadius = GlassRadii.DialogCompact,
         showTopHighlight = true,
         contentPadding = PaddingValues(12.dp),

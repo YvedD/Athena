@@ -42,6 +42,8 @@ class ManualObservationEditorState(
     recentVisitObservations: List<ObservationEntity>,
     val hasPickLocationAction: Boolean,
     val hasMultiSimultaneousAction: Boolean,
+    val isProtocolObservation: Boolean = false,
+    val hasExplicitTargetPin: Boolean = observation.hasCoordinates,
     private val scope: CoroutineScope,
 ) {
     val protocolMetaText: String? = observation.triggerPhase.takeIf(String::isNotBlank)?.let { phase ->
@@ -89,11 +91,6 @@ class ManualObservationEditorState(
     )
 
     var behaviorCode by mutableStateOf(initialBehaviorCode)
-    var individualCount by mutableIntStateOf(
-        observation.individualCount.coerceIn(1, ObservationBehaviorCodes.MAX_INDIVIDUAL_COUNT),
-    )
-    private var userTouchedCount: Boolean = false
-    var multiSimultaneousSplitEnabled by mutableStateOf(true)
 
     var selectedPartnerIds by mutableStateOf(
         if (observation.simultaneousGroupId.isNotBlank()) {
@@ -105,6 +102,22 @@ class ManualObservationEditorState(
             emptySet()
         },
     )
+
+    var individualCount by mutableIntStateOf(
+        if (hasMultiSimultaneousAction &&
+            observation.simultaneous &&
+            selectedPartnerIds.isEmpty() &&
+            observation.individualCount < 2
+        ) {
+            2
+        } else {
+            observation.individualCount.coerceIn(1, ObservationBehaviorCodes.MAX_INDIVIDUAL_COUNT)
+        },
+    )
+    private var userTouchedCount: Boolean = false
+    var multiSimultaneousSplitEnabled by mutableStateOf(true)
+    var pinAllExemplarsFromFirst by mutableStateOf(!hasExplicitTargetPin || !observation.hasCoordinates)
+
     var isSimultaneous by mutableStateOf(
         observation.simultaneous || individualCount > 1 || selectedPartnerIds.isNotEmpty(),
     )
@@ -154,15 +167,26 @@ class ManualObservationEditorState(
             return "Let op: in UTM-hok $stationUtmCode is Ronde $selectedRound al geregistreerd op een andere avond ($otherDates). Controleer of de juiste telronde is gekozen."
         }
 
+    val minCountForSimultaneousStepper: Int
+        get() = if (hasMultiSimultaneousAction && selectedPartnerIds.isEmpty()) 2 else 1
+
     val isMultiSimultaneousAvailable: Boolean
-        get() = hasMultiSimultaneousAction && individualCount > 1
+        get() = hasMultiSimultaneousAction && isSimultaneous && individualCount >= 2
+
+    val shouldPinFromFirstExemplar: Boolean
+        get() = !hasCoordinates || pinAllExemplarsFromFirst
 
     val positiveButtonLabel: String
-        get() = if (isMultiSimultaneousAvailable && multiSimultaneousSplitEnabled) {
-            if (hasCoordinates) "Plaats exemplaar 2 van $individualCount"
-            else "Plaats exemplaar 1 van $individualCount"
-        } else {
-            "Opslaan"
+        get() = when {
+            isMultiSimultaneousAvailable && multiSimultaneousSplitEnabled -> {
+                if (shouldPinFromFirstExemplar) {
+                    "Bevestigen & prik 1/$individualCount op Veldkaart"
+                } else {
+                    "Bevestigen & prik 2/$individualCount op Veldkaart"
+                }
+            }
+            isProtocolObservation -> "Bevestigen & terug naar protocol"
+            else -> "Bevestigen & opslaan"
         }
 
     fun selectRound(round: Int) {
@@ -177,11 +201,29 @@ class ManualObservationEditorState(
         }
     }
 
+    fun toggleSimultaneous(checked: Boolean) {
+        isSimultaneous = checked
+        if (checked) {
+            if (hasMultiSimultaneousAction) {
+                if (individualCount < 2 && selectedPartnerIds.isEmpty()) {
+                    individualCount = 2
+                }
+                multiSimultaneousSplitEnabled = true
+            }
+        } else {
+            selectedPartnerIds = emptySet()
+            if (hasMultiSimultaneousAction) {
+                individualCount = 1
+            }
+        }
+    }
+
     fun setCount(newCount: Int, fromUser: Boolean) {
         individualCount = newCount.coerceIn(1, ObservationBehaviorCodes.MAX_INDIVIDUAL_COUNT)
         if (fromUser) userTouchedCount = true
         if (individualCount > 1) {
             isSimultaneous = true
+            multiSimultaneousSplitEnabled = true
         }
     }
 
@@ -190,6 +232,8 @@ class ManualObservationEditorState(
         selectedPartnerIds = next
         if (next.isNotEmpty()) {
             isSimultaneous = true
+        } else if (isSimultaneous && hasMultiSimultaneousAction && individualCount < 2) {
+            individualCount = 2
         }
     }
 

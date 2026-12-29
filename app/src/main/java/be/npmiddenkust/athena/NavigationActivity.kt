@@ -78,9 +78,7 @@ class NavigationActivity : AppCompatActivity() {
                         ttsSpeaker = AndroidTtsSpeakerController(appContext),
                         initialNightVisionMode = resolveComposeNightMode(),
                         loadCachedRoutePolyline = {
-                            OfflineMapCacheManager.loadCachedRoutePolyline(appContext).map {
-                                GeoCoordinate(it.latitude, it.longitude)
-                            }
+                            OfflineMapCacheManager.loadCachedRoutePolyline(appContext)
                         },
                     ) as T
             },

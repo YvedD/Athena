@@ -8,6 +8,7 @@ import android.os.Bundle
 import android.view.KeyEvent
 import android.view.WindowManager
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.ActivityResultLauncher
@@ -174,6 +175,18 @@ class MainActivity : AppCompatActivity() {
                 viewModel.events.collect(::handleFieldMapEvent)
             }
 
+            BackHandler(
+                enabled = uiState.activeObservationEditor != null ||
+                    uiState.simultaneousSession != null ||
+                    uiState.activeOwlPickRequest != null ||
+                    uiState.pendingLocationPick != null,
+            ) {
+                when {
+                    uiState.activeObservationEditor != null -> viewModel.closeObservationEditor()
+                    else -> viewModel.cancelActivePickOrSimultaneous()
+                }
+            }
+
             AthenaGlassTheme(nightVisionMode = uiState.themeMode) {
                 FieldMapScreen(
                     uiState = uiState,
@@ -219,6 +232,7 @@ class MainActivity : AppCompatActivity() {
                     onRequestDeleteObservation = viewModel::requestDeleteObservation,
                     onConfirmDeleteObservation = viewModel::confirmDeleteObservation,
                     onSaveObservationFromEditor = viewModel::saveObservationFromEditor,
+                    onCloseObservationEditor = viewModel::closeObservationEditor,
                     onPickLocationForDraft = viewModel::requestPickLocationForDraft,
                     onStartMultiSimultaneousPlacement = viewModel::startMultiSimultaneousPlacement,
                     onConfirmSimultaneousPoint = viewModel::confirmSimultaneousPoint,

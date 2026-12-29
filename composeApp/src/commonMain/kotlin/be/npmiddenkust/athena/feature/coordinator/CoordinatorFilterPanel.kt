@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -17,6 +18,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import be.npmiddenkust.athena.designsystem.AthenaGlassTheme
 import be.npmiddenkust.athena.designsystem.GlassChip
+import be.npmiddenkust.athena.designsystem.GlassDimensions
 import be.npmiddenkust.athena.designsystem.GlassDivider
 import be.npmiddenkust.athena.designsystem.GlassDropdown
 import be.npmiddenkust.athena.designsystem.GlassSectionHeader
@@ -65,8 +67,15 @@ fun CoordinatorFilterPanel(
     modifier: Modifier = Modifier,
 ) {
     val colors = AthenaGlassTheme.colors
+    val isTablet = AthenaGlassTheme.isTabletLayout
 
-    Column(modifier = modifier.fillMaxWidth()) {
+    Column(
+        modifier = modifier
+            .then(
+                if (isTablet) Modifier.widthIn(max = GlassDimensions.TabletMapPanelMaxWidth) else Modifier,
+            )
+            .fillMaxWidth(),
+    ) {
         GlassDivider(modifier = Modifier.padding(top = 8.dp, bottom = 10.dp))
 
         // Teljaar & Waarnemer naast elkaar (donkere Glassmorph dropdowns)

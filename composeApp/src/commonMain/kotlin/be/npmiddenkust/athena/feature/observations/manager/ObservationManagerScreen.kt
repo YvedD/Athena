@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
@@ -22,6 +23,7 @@ import be.npmiddenkust.athena.designsystem.GlassBackdropScaffold
 import be.npmiddenkust.athena.designsystem.GlassBadgeStyle
 import be.npmiddenkust.athena.designsystem.GlassConfirmDialog
 import be.npmiddenkust.athena.designsystem.GlassDestructiveButton
+import be.npmiddenkust.athena.designsystem.GlassDimensions
 import be.npmiddenkust.athena.designsystem.GlassDivider
 import be.npmiddenkust.athena.designsystem.GlassPrimaryButton
 import be.npmiddenkust.athena.designsystem.GlassProgressDialog
@@ -74,9 +76,11 @@ fun ObservationManagerScreen(
     onDismissConfirmDialog: () -> Unit,
 ) {
     val colors = AthenaGlassTheme.colors
+    val isTablet = AthenaGlassTheme.isTabletLayout
 
     GlassBackdropScaffold(
         scrimStrength = GlassScrimStrength.STRONG,
+        maxContentWidth = GlassDimensions.TabletFormMaxWidth,
         header = {
             GlassScreenHeader(
                 title = uiState.headerTitle,
@@ -88,10 +92,20 @@ fun ObservationManagerScreen(
         },
         bottomBar = {
             if (!uiState.isLoading) {
-                Column(modifier = Modifier.fillMaxWidth().background(colors.subcardBg)) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().background(colors.subcardBg),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
                     GlassDivider()
                     Row(
                         modifier = Modifier
+                            .then(
+                                if (isTablet) {
+                                    Modifier.widthIn(max = GlassDimensions.TabletFormMaxWidth)
+                                } else {
+                                    Modifier
+                                },
+                            )
                             .fillMaxWidth()
                             .padding(horizontal = 14.dp, vertical = 10.dp),
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -116,6 +130,101 @@ fun ObservationManagerScreen(
         if (uiState.isLoading) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator(color = colors.cyanBright)
+            }
+        } else if (isTablet) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp, vertical = 16.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    verticalAlignment = Alignment.Top,
+                ) {
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(14.dp),
+                    ) {
+                        ObservationIdentitySection(
+                            uiState = uiState,
+                            onObservationCodeChanged = onObservationCodeChanged,
+                            onStationOutcomeSelected = onStationOutcomeSelected,
+                            onPlaybackDurationChanged = onPlaybackDurationChanged,
+                            onOpenDatePicker = onOpenDatePicker,
+                            onOpenTimePicker = onOpenTimePicker,
+                            onRoundSelected = onRoundSelected,
+                        )
+
+                        if (uiState.mode == ObservationRecordMode.OBSERVATION) {
+                            ObservationSpeciesBehaviorSection(
+                                uiState = uiState,
+                                onSpeciesChipSelected = onSpeciesChipSelected,
+                                onCustomSpeciesChanged = onCustomSpeciesChanged,
+                                onBehaviorSelected = onBehaviorSelected,
+                                onCountDelta = onCountDelta,
+                                onTriggerPhaseSelected = onTriggerPhaseSelected,
+                                onResponseLatencyChanged = onResponseLatencyChanged,
+                            )
+                        } else {
+                            ObservationWeatherNotesSection(
+                                uiState = uiState,
+                                onTemperatureChanged = onTemperatureChanged,
+                                onPrecipitationChanged = onPrecipitationChanged,
+                                onCloudCoverChanged = onCloudCoverChanged,
+                                onMoonPhaseChanged = onMoonPhaseChanged,
+                                onWindChanged = onWindChanged,
+                                onWindBeaufortChanged = onWindBeaufortChanged,
+                                onWindSpeedChanged = onWindSpeedChanged,
+                                onNotesChanged = onNotesChanged,
+                            )
+                        }
+                    }
+
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(14.dp),
+                    ) {
+                        ObservationLocationSection(
+                            uiState = uiState,
+                            onHasTargetLocationChanged = onHasTargetLocationChanged,
+                            onToggleManualOwlCoords = onToggleManualOwlCoords,
+                            onOwlLatChanged = onOwlLatChanged,
+                            onOwlLonChanged = onOwlLonChanged,
+                            onRepositionOwlsClick = onRepositionOwlsClick,
+                            onToggleManualStationCoords = onToggleManualStationCoords,
+                            onStationLatChanged = onStationLatChanged,
+                            onStationLonChanged = onStationLonChanged,
+                            onRepositionStationClick = onRepositionStationClick,
+                        )
+
+                        if (uiState.mode == ObservationRecordMode.OBSERVATION) {
+                            SimultaneousPartnersSection(
+                                relatedOwls = uiState.relatedOwls,
+                                isSimultaneousChecked = uiState.isSimultaneousChecked,
+                                partners = uiState.simultaneousPartners,
+                                onRelatedOwlClick = onRelatedOwlClick,
+                                onSimultaneousCheckedChanged = onSimultaneousCheckedChanged,
+                                onPartnerToggle = onSimultaneousPartnerToggle,
+                            )
+
+                            ObservationWeatherNotesSection(
+                                uiState = uiState,
+                                onTemperatureChanged = onTemperatureChanged,
+                                onPrecipitationChanged = onPrecipitationChanged,
+                                onCloudCoverChanged = onCloudCoverChanged,
+                                onMoonPhaseChanged = onMoonPhaseChanged,
+                                onWindChanged = onWindChanged,
+                                onWindBeaufortChanged = onWindBeaufortChanged,
+                                onWindSpeedChanged = onWindSpeedChanged,
+                                onNotesChanged = onNotesChanged,
+                            )
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(8.dp))
             }
         } else {
             Column(

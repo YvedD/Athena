@@ -6,59 +6,82 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.net.Uri
-import android.view.View
-import android.view.ViewGroup
+import android.os.Handler
+import android.os.Looper
+import android.view.PixelCopy
+import android.view.Window
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
-import org.osmdroid.views.MapView
 import java.io.IOException
+import kotlin.coroutines.resume
 import kotlin.math.sqrt
 
 /**
  * Android-specifieke helper om de door [be.npmiddenkust.athena.map.AthenaMapSurface]
- * gerenderde kaart in hoge resolutie (tot 6 MP) naar een PNG-bestand met bijschrift te exporteren.
+ * (MapLibre GPU-surface + Compose-overlays) gerenderde kaart in hoge resolutie (tot 6 MP)
+ * naar een PNG-bestand met Glassmorph-bijschriftbalk te exporteren.
  */
 internal object RouteMapPngExporter {
 
-    fun captureHighResolutionMap(rootView: View, caption: String): Bitmap? {
-        val mapView = findMapView(rootView) ?: return null
-        if (mapView.width <= 0 || mapView.height <= 0) return null
+    suspend fun captureHighResolutionMap(window: Window, caption: String): Bitmap? =
+        withContext(Dispatchers.Main.immediate) {
+            val rootView = window.decorView
+            if (rootView.width <= 0 || rootView.height <= 0) return@withContext null
 
-        val pixelLimit = 6_000_000.0
-        val sourcePixels = mapView.width.toDouble() * mapView.height
-        val scale = minOf(2.0, sqrt(pixelLimit / sourcePixels)).coerceAtLeast(1.0)
-        val width = (mapView.width * scale).toInt()
-        val height = (mapView.height * scale).toInt()
-        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(bitmap)
-        canvas.scale(scale.toFloat(), scale.toFloat())
-        mapView.draw(canvas)
+            val rawBitmap = captureWindowViaPixelCopy(window, rootView.width, rootView.height)
+                ?: captureViewFallback(rootView)
+                ?: return@withContext null
 
-        val density = mapView.resources.displayMetrics.density
-        val captionHeight = 24f * density
-        val backgroundPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.argb(210, 8, 14, 20)
-            style = Paint.Style.FILL
+            val pixelLimit = 6_000_000.0
+            val sourcePixels = rawBitmap.width.toDouble() * rawBitmap.height
+            val scale = minOf(2.0, sqrt(pixelLimit / sourcePixels)).coerceAtLeast(1.0)
+            val outWidth = (rawBitmap.width * scale).toInt()
+            val outHeight = (rawBitmap.height * scale).toInt()
+
+            val outputBitmap = if (outWidth != rawBitmap.width || outHeight != rawBitmap.height) {
+                Bitmap.createScaledBitmap(rawBitmap, outWidth, outHeight, true).also {
+                    rawBitmap.recycle()
+                }
+            } else {
+                rawBitmap
+            }
+
+            val canvas = Canvas(outputBitmap)
+            val density = rootView.resources.displayMetrics.density * scale.toFloat()
+            val captionHeight = 28f * density
+            val backgroundPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.argb(214, 18, 26, 36)
+                style = Paint.Style.FILL
+            }
+            val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.rgb(34, 124, 175)
+                style = Paint.Style.STROKE
+                strokeWidth = 1.2f * density
+            }
+            val topY = outputBitmap.height - captionHeight
+            canvas.drawRect(
+                0f,
+                topY,
+                outputBitmap.width.toFloat(),
+                outputBitmap.height.toFloat(),
+                backgroundPaint,
+            )
+            canvas.drawLine(0f, topY, outputBitmap.width.toFloat(), topY, borderPaint)
+
+            val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.WHITE
+                textSize = 12f * density
+                isFakeBoldText = true
+            }
+            canvas.drawText(
+                caption,
+                12f * density,
+                outputBitmap.height - 9f * density,
+                textPaint,
+            )
+            outputBitmap
         }
-        canvas.drawRect(
-            0f,
-            mapView.height - captionHeight,
-            mapView.width.toFloat(),
-            mapView.height.toFloat(),
-            backgroundPaint,
-        )
-        val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.WHITE
-            textSize = 12f * density
-        }
-        canvas.drawText(
-            caption,
-            10f * density,
-            mapView.height - 8f * density,
-            textPaint,
-        )
-        return bitmap
-    }
 
     suspend fun writeBitmapToUri(context: Context, uri: Uri, bitmap: Bitmap) {
         withContext(Dispatchers.IO) {
@@ -72,14 +95,41 @@ internal object RouteMapPngExporter {
         }
     }
 
-    private fun findMapView(view: View): MapView? {
-        if (view is MapView) return view
-        if (view is ViewGroup) {
-            for (i in 0 until view.childCount) {
-                val found = findMapView(view.getChildAt(i))
-                if (found != null) return found
-            }
+    private suspend fun captureWindowViaPixelCopy(
+        window: Window,
+        width: Int,
+        height: Int,
+    ): Bitmap? = suspendCancellableCoroutine { cont ->
+        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        try {
+            PixelCopy.request(
+                window,
+                bitmap,
+                { copyResult ->
+                    if (!cont.isActive) {
+                        bitmap.recycle()
+                        return@request
+                    }
+                    if (copyResult == PixelCopy.SUCCESS) {
+                        cont.resume(bitmap)
+                    } else {
+                        bitmap.recycle()
+                        cont.resume(null)
+                    }
+                },
+                Handler(Looper.getMainLooper()),
+            )
+        } catch (_: IllegalArgumentException) {
+            bitmap.recycle()
+            if (cont.isActive) cont.resume(null)
         }
-        return null
     }
+
+    private fun captureViewFallback(rootView: android.view.View): Bitmap? =
+        runCatching {
+            val bitmap = Bitmap.createBitmap(rootView.width, rootView.height, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(bitmap)
+            rootView.draw(canvas)
+            bitmap
+        }.getOrNull()
 }

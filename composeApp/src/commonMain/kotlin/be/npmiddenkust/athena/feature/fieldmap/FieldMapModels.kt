@@ -59,6 +59,7 @@ data class PendingObservationDraft(
     val existingRoundDatesByRound: Map<Int, List<String>> = emptyMap(),
     val stationVisitId: String = "",
     val isEditExisting: Boolean = false,
+    val hasExplicitTargetPin: Boolean = true,
 )
 
 /**
@@ -103,7 +104,7 @@ data class SimultaneousPlacementSession(
         get() = (placedObservations.size + 1).coerceAtMost(totalExpectedCount)
 
     val canUndoLast: Boolean
-        get() = placedObservations.size >= 2
+        get() = placedObservations.isNotEmpty()
 
     val isComplete: Boolean
         get() = placedObservations.size >= totalExpectedCount
@@ -226,10 +227,6 @@ sealed interface FieldMapDialogState {
 
     data class ConfirmDeleteObservation(
         val observation: ObservationEntity,
-    ) : FieldMapDialogState
-
-    data class ObservationEditor(
-        val draft: PendingObservationDraft,
     ) : FieldMapDialogState
 
     data class SimultaneousPointConfirm(

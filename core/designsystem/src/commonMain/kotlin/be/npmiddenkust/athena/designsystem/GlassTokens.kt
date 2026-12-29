@@ -136,6 +136,14 @@ object GlassDimensions {
     val PreferredButtonHeight: Dp = 48.dp
     val DropdownItemMinHeight: Dp = 48.dp
     val DialogMaxWidth: Dp = 520.dp
+    val TabletBreakpoint: Dp = 600.dp
+    val ExpandedBreakpoint: Dp = 840.dp
+    val TabletHorizontalPaddingMedium: Dp = 16.dp
+    val TabletHorizontalPaddingExpanded: Dp = 28.dp
+    val TabletHeroCardMaxWidth: Dp = 560.dp
+    val TabletFormMaxWidth: Dp = 1040.dp
+    val TabletFieldPanelMaxWidth: Dp = 420.dp
+    val TabletMapPanelMaxWidth: Dp = 440.dp
     val BackdropBlurPhone: Dp = 20.dp
     val BackdropBlurTablet: Dp = 24.dp
     const val BackdropImageAlpha: Float = 0.70f

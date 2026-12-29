@@ -294,7 +294,7 @@ class FieldMapViewModel(
         val state = _uiState.value
         if (state.isOverviewMode) return
         val point = FieldMapSceneBuilder.resolveAnchoredObserverPosition(state) ?: state.lastCenter
-        openManualObservationAtTap(point)
+        openManualObservationAtTap(point = point, hasExplicitTargetPin = false)
     }
 
     fun syncThemeModeFromHost(mode: NightVisionMode) {
@@ -395,7 +395,10 @@ class FieldMapViewModel(
             _uiState.update {
                 it.copy(
                     pendingLocationPick = null,
-                    dialogState = FieldMapDialogState.ObservationEditor(pending.copy(observation = updated)),
+                    activeObservationEditor = pending.copy(
+                        observation = updated,
+                        hasExplicitTargetPin = true,
+                    ),
                 )
             }
             return
@@ -675,7 +678,7 @@ class FieldMapViewModel(
         linkedSimultaneousIds: List<String>,
         onComplete: (Result<Unit>) -> Unit = {},
     ) {
-        val draft = (_uiState.value.dialogState as? FieldMapDialogState.ObservationEditor)?.draft ?: return
+        val draft = _uiState.value.activeObservationEditor ?: return
         viewModelScope.launch {
             try {
                 observationCoordinator.saveDraft(draft, edited, linkedSimultaneousIds)
@@ -684,12 +687,17 @@ class FieldMapViewModel(
                     _uiState.update { s ->
                         s.copy(
                             protocolSessionObservationCount = count,
-                            isProtocolOverlayCollapsed = if (s.protocol.phase == ProtocolPhase.POST_LISTEN) false else s.isProtocolOverlayCollapsed,
-                            dialogState = FieldMapDialogState.None,
+                            isProtocolOverlayCollapsed = if (s.protocol.phase != ProtocolPhase.IDLE) false else s.isProtocolOverlayCollapsed,
+                            activeObservationEditor = null,
                         )
                     }
                 } else {
-                    _uiState.update { it.copy(dialogState = FieldMapDialogState.None) }
+                    _uiState.update { s ->
+                        s.copy(
+                            isProtocolOverlayCollapsed = if (s.protocol.phase != ProtocolPhase.IDLE) false else s.isProtocolOverlayCollapsed,
+                            activeObservationEditor = null,
+                        )
+                    }
                 }
                 onComplete(Result.success(Unit))
             } catch (cancelled: CancellationException) {
@@ -701,19 +709,33 @@ class FieldMapViewModel(
         }
     }
 
-    fun requestPickLocationForDraft(editedObservation: ObservationEntity) {
-        val dialog = _uiState.value.dialogState as? FieldMapDialogState.ObservationEditor ?: return
-        _uiState.update {
-            it.copy(
-                pendingLocationPick = dialog.draft.copy(observation = editedObservation),
-                dialogState = FieldMapDialogState.None,
+    fun closeObservationEditor() {
+        _uiState.update { s ->
+            s.copy(
+                activeObservationEditor = null,
+                isProtocolOverlayCollapsed = if (s.protocol.phase != ProtocolPhase.IDLE) false else s.isProtocolOverlayCollapsed,
             )
         }
-        emitMessage("Tik op de kaart waar de uil roept")
     }
 
-    fun startMultiSimultaneousPlacement(firstObservation: ObservationEntity, totalCount: Int) {
-        val draft = (_uiState.value.dialogState as? FieldMapDialogState.ObservationEditor)?.draft ?: return
+    fun requestPickLocationForDraft(editedObservation: ObservationEntity) {
+        val draft = _uiState.value.activeObservationEditor ?: return
+        _uiState.update {
+            it.copy(
+                pendingLocationPick = draft.copy(observation = editedObservation),
+                activeObservationEditor = null,
+                isProtocolOverlayCollapsed = if (it.protocol.phase != ProtocolPhase.IDLE) true else it.isProtocolOverlayCollapsed,
+            )
+        }
+        emitMessage("Tik op de Veldkaart waar de uil roept")
+    }
+
+    fun startMultiSimultaneousPlacement(
+        firstObservation: ObservationEntity,
+        totalCount: Int,
+        includeFirstAsPlaced: Boolean = true,
+    ) {
+        val draft = _uiState.value.activeObservationEditor ?: return
         val session = simultaneousCoordinator.startSession(
             firstObservation = firstObservation,
             totalExpectedCount = totalCount,
@@ -726,12 +748,14 @@ class FieldMapViewModel(
             surveyDate = draft.surveyDate,
             protocolStartedAtMillis = draft.protocolStartedAtMillis,
             isProtocolObservation = draft.isProtocolObservation,
+            includeFirstObservationAsPlaced = includeFirstAsPlaced,
         ) ?: return
         _uiState.update {
             it.copy(
                 simultaneousSession = session,
                 activeOwlPickRequest = null,
                 pendingLocationPick = null,
+                activeObservationEditor = null,
                 isProtocolOverlayCollapsed = if (it.protocol.phase != ProtocolPhase.IDLE) true else it.isProtocolOverlayCollapsed,
                 dialogState = FieldMapDialogState.None,
             )
@@ -757,7 +781,7 @@ class FieldMapViewModel(
     fun undoLastSimultaneousPoint() {
         val undone = _uiState.value.simultaneousSession?.let(simultaneousCoordinator::undoLastPoint) ?: return
         _uiState.update { it.copy(simultaneousSession = undone.first) }
-        emitMessage("Exemplaar ${undone.second} ongedaan gemaakt — tik opnieuw op de kaart")
+        emitMessage("Exemplaar ${undone.second} ongedaan gemaakt — tik opnieuw op de Veldkaart")
     }
 
     fun cancelActivePickOrSimultaneous() {
@@ -766,11 +790,18 @@ class FieldMapViewModel(
             _uiState.update {
                 it.copy(
                     simultaneousSession = null,
-                    isProtocolOverlayCollapsed = if (it.protocol.phase == ProtocolPhase.POST_LISTEN) false else it.isProtocolOverlayCollapsed,
+                    isProtocolOverlayCollapsed = if (it.protocol.phase != ProtocolPhase.IDLE) false else it.isProtocolOverlayCollapsed,
                     dialogState = FieldMapDialogState.None,
                 )
             }
             emitMessage("Plaatsen van simultane exemplaren geannuleerd")
+        } else if (state.pendingLocationPick != null) {
+            _uiState.update {
+                it.copy(
+                    pendingLocationPick = null,
+                    activeObservationEditor = state.pendingLocationPick,
+                )
+            }
         } else if (state.activeOwlPickRequest != null) {
             _uiState.update { it.copy(activeOwlPickRequest = null, isProtocolOverlayCollapsed = false) }
         }
@@ -784,7 +815,12 @@ class FieldMapViewModel(
     fun openEditObservation(observation: ObservationEntity) {
         viewModelScope.launch {
             val draft = observationCoordinator.buildEditDraft(observation)
-            _uiState.update { it.copy(dialogState = FieldMapDialogState.ObservationEditor(draft)) }
+            _uiState.update {
+                it.copy(
+                    dialogState = FieldMapDialogState.None,
+                    activeObservationEditor = draft,
+                )
+            }
         }
     }
 
@@ -1005,7 +1041,7 @@ class FieldMapViewModel(
                     _uiState.update { cur ->
                         cur.copy(
                             activeOwlPickRequest = if (res.consumedPickRequest) null else cur.activeOwlPickRequest,
-                            dialogState = FieldMapDialogState.ObservationEditor(res.draft),
+                            activeObservationEditor = res.draft,
                         )
                     }
                 }
@@ -1034,16 +1070,20 @@ class FieldMapViewModel(
                 responseLatencySeconds = pick.responseLatencySeconds,
                 isProtocolObservation = pick.isProtocolObservation,
                 stationVisitId = pick.stationVisitId,
+                hasExplicitTargetPin = true,
             )
             if (draft != null) {
-                _uiState.update { it.copy(dialogState = FieldMapDialogState.ObservationEditor(draft)) }
+                _uiState.update { it.copy(activeObservationEditor = draft) }
             } else {
                 emitMessage("De locatie of het UTM-hok kon niet worden bepaald", isLong = true)
             }
         }
     }
 
-    private fun openManualObservationAtTap(point: GeoCoordinate) {
+    private fun openManualObservationAtTap(
+        point: GeoCoordinate,
+        hasExplicitTargetPin: Boolean = true,
+    ) {
         val state = _uiState.value
         val now = Clock.System.now().toEpochMilliseconds()
         val station = protocolCoordinator.resolveAnchoredObservationStation(
@@ -1067,9 +1107,10 @@ class FieldMapViewModel(
                 distanceMeters = distAndBearing?.first,
                 isProtocolObservation = station?.isFromActiveProtocol == true,
                 stationVisitId = station?.stationVisitId.orEmpty(),
+                hasExplicitTargetPin = hasExplicitTargetPin,
             )
             if (draft != null) {
-                _uiState.update { it.copy(dialogState = FieldMapDialogState.ObservationEditor(draft)) }
+                _uiState.update { it.copy(activeObservationEditor = draft) }
             } else {
                 emitMessage("De locatie of het UTM-hok kon niet worden bepaald", isLong = true)
             }
@@ -1097,9 +1138,11 @@ class FieldMapViewModel(
                     cur.copy(
                         simultaneousSession = null,
                         protocolSessionObservationCount = newCount,
-                        isProtocolOverlayCollapsed = if (completedSession.isProtocolObservation &&
-                            cur.protocol.phase == ProtocolPhase.POST_LISTEN
-                        ) false else cur.isProtocolOverlayCollapsed,
+                        isProtocolOverlayCollapsed = if (cur.protocol.phase != ProtocolPhase.IDLE) {
+                            false
+                        } else {
+                            cur.isProtocolOverlayCollapsed
+                        },
                         dialogState = FieldMapDialogState.None,
                     )
                 }

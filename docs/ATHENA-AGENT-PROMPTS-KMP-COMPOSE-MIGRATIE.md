@@ -920,7 +920,7 @@ STRIKTE BOUW-, TEST- & CREDITREGELS:
 - Eindig je antwoord met exact deze herinnering voor mij:
   "Laatste acties voor jou: 1) doe een uitgebreide praktijktest van heel de Android-app op je toestel en vergelijk 1-op-1 met `master`, 2) voer zelf `git commit` & `git push` uit, 3) vraag je credits op via `/usage`, 4) open een nieuwe chat — **Voor stap 5.1: zet het model op Gemini Neon - High**."
 ```
-
+##AFGEWERKT TOT HIER 29-12-2026 17:15
 ---
 
 # FASE 5 — iOS-Implementatie (`iosMain`), `iosApp` & Codemagic.io

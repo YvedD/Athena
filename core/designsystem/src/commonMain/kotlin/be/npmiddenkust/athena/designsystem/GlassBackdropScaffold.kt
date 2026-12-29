@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -17,6 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -86,12 +88,13 @@ fun GlassScreenHeader(
     actions: @Composable RowScope.() -> Unit = {},
 ) {
     val colors = AthenaGlassTheme.colors
+    val isTablet = AthenaGlassTheme.isTabletLayout
     Column(modifier = modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(colors.subcardBg)
-                .padding(horizontal = 12.dp, vertical = 10.dp),
+                .padding(horizontal = if (isTablet) 20.dp else 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (onBackClick != null) {
@@ -171,21 +174,46 @@ fun GlassBackdropScaffold(
     modifier: Modifier = Modifier,
     backdropResource: DrawableResource? = null,
     backdropPainter: Painter? = null,
-    backdropBlurRadius: Dp = 0.dp,
+    backdropBlurRadius: Dp = Dp.Unspecified,
     backdropImageAlpha: Float = GlassDimensions.BackdropImageAlpha,
-    backdropDimAlpha: Float = 0f,
+    backdropDimAlpha: Float? = null,
     scrimStrength: GlassScrimStrength = GlassScrimStrength.STRONG,
     applySystemBarsPadding: Boolean = true,
     includeNightVisionScrim: Boolean = true,
+    maxContentWidth: Dp = Dp.Unspecified,
+    applyTabletHorizontalPadding: Boolean = true,
     header: (@Composable () -> Unit)? = null,
     bottomBar: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val colors = AthenaGlassTheme.colors
+    val windowSizeClass = AthenaGlassTheme.windowSizeClass
+    val isTablet = windowSizeClass.isTabletLayout
     val resolvedPainter = backdropPainter ?: backdropResource?.let { painterResource(it) }
     val scrimColor = when (scrimStrength) {
         GlassScrimStrength.LIGHT -> colors.overlayBg
         GlassScrimStrength.STRONG -> colors.overlayBgStrong
+    }
+    val effectiveBlurRadius = when {
+        isTablet && (backdropBlurRadius == Dp.Unspecified || backdropBlurRadius == GlassDimensions.BackdropBlurPhone) ->
+            GlassDimensions.BackdropBlurTablet
+        backdropBlurRadius == Dp.Unspecified -> 0.dp
+        else -> backdropBlurRadius
+    }
+    val effectiveDimAlpha = when {
+        isTablet && (backdropDimAlpha == null || backdropDimAlpha == GlassDimensions.BackdropDimAlphaPhone) ->
+            GlassDimensions.BackdropDimAlphaTablet
+        backdropDimAlpha == null -> 0f
+        else -> backdropDimAlpha
+    }
+    val effectiveHorizontalPadding = if (isTablet && applyTabletHorizontalPadding) {
+        when (windowSizeClass) {
+            AthenaWindowSizeClass.EXPANDED -> GlassDimensions.TabletHorizontalPaddingExpanded
+            AthenaWindowSizeClass.MEDIUM -> GlassDimensions.TabletHorizontalPaddingMedium
+            AthenaWindowSizeClass.COMPACT -> 0.dp
+        }
+    } else {
+        0.dp
     }
 
     Box(
@@ -199,11 +227,11 @@ fun GlassBackdropScaffold(
     ) {
         // Laag 1: Achtergrondafbeelding met optionele hardware-blur en dim-laag
         if (resolvedPainter != null) {
-            val imageModifier = if (backdropBlurRadius > 0.dp) {
+            val imageModifier = if (effectiveBlurRadius > 0.dp) {
                 Modifier
                     .fillMaxSize()
                     .alpha(backdropImageAlpha)
-                    .blur(backdropBlurRadius)
+                    .blur(effectiveBlurRadius)
             } else {
                 Modifier
                     .fillMaxSize()
@@ -215,11 +243,11 @@ fun GlassBackdropScaffold(
                 contentScale = ContentScale.Crop,
                 modifier = imageModifier,
             )
-            if (backdropDimAlpha > 0f) {
+            if (effectiveDimAlpha > 0f) {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .background(Color.Black.copy(alpha = backdropDimAlpha.coerceIn(0f, 1f))),
+                        .background(Color.Black.copy(alpha = effectiveDimAlpha.coerceIn(0f, 1f))),
                 )
             }
         }
@@ -238,12 +266,33 @@ fun GlassBackdropScaffold(
                 .then(if (applySystemBarsPadding) Modifier.systemBarsPadding() else Modifier),
         ) {
             header?.invoke()
-            Column(
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f),
-                content = content,
-            )
+                contentAlignment = Alignment.TopCenter,
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxHeight()
+                        .then(
+                            if (effectiveHorizontalPadding > 0.dp) {
+                                Modifier.padding(horizontal = effectiveHorizontalPadding)
+                            } else {
+                                Modifier
+                            },
+                        )
+                        .then(
+                            if (isTablet && maxContentWidth != Dp.Unspecified) {
+                                Modifier.widthIn(max = maxContentWidth)
+                            } else {
+                                Modifier
+                            },
+                        )
+                        .fillMaxWidth(),
+                    content = content,
+                )
+            }
             bottomBar?.invoke()
         }
 
@@ -269,12 +318,14 @@ fun GlassBackdropScaffold(
     headerActions: @Composable RowScope.() -> Unit = {},
     backdropResource: DrawableResource? = null,
     backdropPainter: Painter? = null,
-    backdropBlurRadius: Dp = 0.dp,
+    backdropBlurRadius: Dp = Dp.Unspecified,
     backdropImageAlpha: Float = GlassDimensions.BackdropImageAlpha,
-    backdropDimAlpha: Float = 0f,
+    backdropDimAlpha: Float? = null,
     scrimStrength: GlassScrimStrength = GlassScrimStrength.STRONG,
     applySystemBarsPadding: Boolean = true,
     includeNightVisionScrim: Boolean = true,
+    maxContentWidth: Dp = Dp.Unspecified,
+    applyTabletHorizontalPadding: Boolean = true,
     bottomBar: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -288,6 +339,8 @@ fun GlassBackdropScaffold(
         scrimStrength = scrimStrength,
         applySystemBarsPadding = applySystemBarsPadding,
         includeNightVisionScrim = includeNightVisionScrim,
+        maxContentWidth = maxContentWidth,
+        applyTabletHorizontalPadding = applyTabletHorizontalPadding,
         header = {
             GlassScreenHeader(
                 title = title,

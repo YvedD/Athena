@@ -41,12 +41,14 @@
           "nativeMain"
         ],
         "moduleDependency": [
+          "Athena.core:domain",
           "org.jetbrains.compose.runtime:runtime",
           "org.jetbrains.compose.foundation:foundation",
           "org.jetbrains.compose.material3:material3",
           "org.jetbrains.compose.ui:ui",
           "org.jetbrains.compose.components:components-resources",
-          "org.jetbrains.compose.ui:ui-tooling-preview"
+          "org.jetbrains.compose.ui:ui-tooling-preview",
+          "org.maplibre.compose:maplibre-compose"
         ],
         "sourceSetCInteropMetadataDirectory": "appleMain-cinterop",
         "binaryLayout": "klib",
@@ -56,13 +58,15 @@
         "name": "commonMain",
         "dependsOn": [],
         "moduleDependency": [
+          "Athena.core:domain",
           "org.jetbrains.compose.runtime:runtime",
           "org.jetbrains.compose.foundation:foundation",
           "org.jetbrains.compose.material3:material3",
           "org.jetbrains.compose.ui:ui",
           "org.jetbrains.compose.components:components-resources",
           "org.jetbrains.kotlin:kotlin-stdlib",
-          "org.jetbrains.compose.ui:ui-tooling-preview"
+          "org.jetbrains.compose.ui:ui-tooling-preview",
+          "org.maplibre.compose:maplibre-compose"
         ],
         "binaryLayout": "klib"
       },
@@ -72,12 +76,14 @@
           "appleMain"
         ],
         "moduleDependency": [
+          "Athena.core:domain",
           "org.jetbrains.compose.runtime:runtime",
           "org.jetbrains.compose.foundation:foundation",
           "org.jetbrains.compose.material3:material3",
           "org.jetbrains.compose.ui:ui",
           "org.jetbrains.compose.components:components-resources",
-          "org.jetbrains.compose.ui:ui-tooling-preview"
+          "org.jetbrains.compose.ui:ui-tooling-preview",
+          "org.maplibre.compose:maplibre-compose"
         ],
         "sourceSetCInteropMetadataDirectory": "iosMain-cinterop",
         "binaryLayout": "klib",
@@ -89,12 +95,14 @@
           "commonMain"
         ],
         "moduleDependency": [
+          "Athena.core:domain",
           "org.jetbrains.compose.runtime:runtime",
           "org.jetbrains.compose.foundation:foundation",
           "org.jetbrains.compose.material3:material3",
           "org.jetbrains.compose.ui:ui",
           "org.jetbrains.compose.components:components-resources",
-          "org.jetbrains.compose.ui:ui-tooling-preview"
+          "org.jetbrains.compose.ui:ui-tooling-preview",
+          "org.maplibre.compose:maplibre-compose"
         ],
         "sourceSetCInteropMetadataDirectory": "nativeMain-cinterop",
         "binaryLayout": "klib",

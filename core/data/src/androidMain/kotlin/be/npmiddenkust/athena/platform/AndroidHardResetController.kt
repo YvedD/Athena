@@ -146,8 +146,14 @@ class AndroidHardResetController(
         private const val KEY_LEGACY_HIDE_WELCOME = "hide_welcome_dialog"
         private const val MAP_THEME_DAY = "DAY"
 
-        private val PRESERVED_CACHE_DIRS = setOf("osmdroid", "updates")
+        private val PRESERVED_CACHE_DIRS = setOf(
+            "athena_map_tiles",
+            "maplibre-cache.db",
+            "maplibre-cache.db-wal",
+            "maplibre-cache.db-shm",
+            "updates",
+        )
         private val PRESERVED_SAF_FOLDERS = setOf("maps")
-        private val PRESERVED_EXTERNAL_DIRS = setOf("maps", "osmdroid")
+        private val PRESERVED_EXTERNAL_DIRS = setOf("maps")
     }
 }

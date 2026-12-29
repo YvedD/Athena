@@ -1,5 +1,6 @@
 package be.npmiddenkust.athena.designsystem
 
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
@@ -29,13 +30,24 @@ object AthenaGlassTheme {
         @Composable
         @ReadOnlyComposable
         get() = LocalNightVisionMode.current
+
+    val windowSizeClass: AthenaWindowSizeClass
+        @Composable
+        @ReadOnlyComposable
+        get() = LocalAthenaWindowSizeClass.current
+
+    val isTabletLayout: Boolean
+        @Composable
+        @ReadOnlyComposable
+        get() = LocalAthenaWindowSizeClass.current.isTabletLayout
 }
 
 /**
  * Hoofdthema voor alle Compose Multiplatform schermen in Athena.
  *
- * Biedt Material 3 donkere kleurtokens (`Base.Theme.Athena`), [LocalGlassColors]
- * en [LocalNightVisionMode] (dag / donker / roodlicht).
+ * Biedt Material 3 donkere kleurtokens (`Base.Theme.Athena`), [LocalGlassColors],
+ * [LocalNightVisionMode] (dag / donker / roodlicht) en [LocalAthenaWindowSizeClass]
+ * via [BoxWithConstraints] (100% multiplatform voor Android en iOS/iPad).
  */
 @Composable
 fun AthenaGlassTheme(
@@ -72,14 +84,18 @@ fun AthenaGlassTheme(
         onErrorContainer = colors.red,
     )
 
-    CompositionLocalProvider(
-        LocalGlassColors provides colors,
-        LocalNightVisionMode provides nightVisionMode,
-    ) {
-        MaterialTheme(
-            colorScheme = colorScheme,
-            typography = GlassTypography.MaterialTypography,
-            content = content,
-        )
+    BoxWithConstraints {
+        val windowSizeClass = AthenaWindowSizeClass.fromWidth(maxWidth)
+        CompositionLocalProvider(
+            LocalGlassColors provides colors,
+            LocalNightVisionMode provides nightVisionMode,
+            LocalAthenaWindowSizeClass provides windowSizeClass,
+        ) {
+            MaterialTheme(
+                colorScheme = colorScheme,
+                typography = GlassTypography.MaterialTypography,
+                content = content,
+            )
+        }
     }
 }

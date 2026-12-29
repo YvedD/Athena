@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -60,11 +61,16 @@ fun CoordinatorMarkerPopupSheet(
     onDismissClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val isTablet = AthenaGlassTheme.isTabletLayout
     val scrollState = rememberScrollState()
     LaunchedEffect(selection) { scrollState.scrollTo(0) }
 
     GlassCard(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier
+            .then(
+                if (isTablet) Modifier.widthIn(max = GlassDimensions.TabletMapPanelMaxWidth) else Modifier,
+            )
+            .fillMaxWidth(),
         cornerRadius = GlassRadii.Dialog,
         borderWidth = GlassBorders.Dialog,
         showTopHighlight = true,

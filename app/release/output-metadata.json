@@ -11,8 +11,8 @@
       "type": "SINGLE",
       "filters": [],
       "attributes": [],
-      "versionCode": 82,
-      "versionName": "1.3.0",
+      "versionCode": 85,
+      "versionName": "2.0.0",
       "outputFile": "app-release.apk"
     }
   ],

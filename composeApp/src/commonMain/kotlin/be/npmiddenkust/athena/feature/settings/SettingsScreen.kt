@@ -77,6 +77,7 @@ fun SettingsScreen(
     modifier: Modifier = Modifier,
 ) {
     val colors = AthenaGlassTheme.colors
+    val isTablet = AthenaGlassTheme.isTabletLayout
     val controlsEnabled = !uiState.isBusy && !uiState.offlineCache.isDownloading
 
     GlassBackdropScaffold(
@@ -87,6 +88,7 @@ fun SettingsScreen(
         backdropResource = GlassBackdrops.Steenuil,
         backdropBlurRadius = GlassDimensions.BackdropBlurPhone,
         scrimStrength = GlassScrimStrength.STRONG,
+        maxContentWidth = GlassDimensions.TabletFormMaxWidth,
         modifier = modifier,
     ) {
         if (uiState.isLoading) {
@@ -104,6 +106,73 @@ fun SettingsScreen(
                         color = colors.subtitleText,
                         style = MaterialTheme.typography.bodyMedium,
                     )
+                }
+            }
+        } else if (isTablet) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 28.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    verticalAlignment = Alignment.Top,
+                ) {
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(14.dp),
+                    ) {
+                        UtmBlocksSettingsCard(
+                            assignedBlocks = uiState.sortedAssignedBlocks,
+                            manualUtmInput = uiState.manualUtmInput,
+                            manualUtmError = uiState.manualUtmError,
+                            controlsEnabled = controlsEnabled,
+                            onPickUtmOnMapClick = onPickUtmOnMapClick,
+                            onManualUtmInputChanged = onManualUtmInputChanged,
+                            onAddManualUtmBlockClick = onAddManualUtmBlockClick,
+                            onRemoveUtmBlockClick = onRemoveUtmBlockClick,
+                        )
+
+                        ProfileSettingsCard(
+                            uiState = uiState,
+                            controlsEnabled = controlsEnabled,
+                            onEditProfileClick = onEditProfileClick,
+                            onOpenAdminProfileClick = onOpenAdminProfileClick,
+                        )
+                    }
+
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(14.dp),
+                    ) {
+                        HomeLocationSettingsCard(
+                            uiState = uiState,
+                            controlsEnabled = controlsEnabled,
+                            onUpdateHomeLocationClick = onUpdateHomeLocationClick,
+                            onPickHomeOnMapClick = onPickHomeOnMapClick,
+                        )
+
+                        if (uiState.isOfflineCacheSupported) {
+                            OfflineCacheSettingsCard(
+                                cacheState = uiState.offlineCache,
+                                controlsEnabled = controlsEnabled,
+                                onDownloadClick = onDownloadOfflineCacheClick,
+                                onCancelDownloadClick = onCancelOfflineCacheDownloadClick,
+                                onClearClick = onRequestClearOfflineCacheClick,
+                            )
+                        }
+
+                        if (uiState.storageStatus != SettingsStorageStatus.UNKNOWN) {
+                            StorageSettingsCard(
+                                storageStatus = uiState.storageStatus,
+                                isManualPickerSupported = uiState.isManualStoragePickerSupported,
+                                controlsEnabled = controlsEnabled,
+                                onPickStorageClick = onPickStorageClick,
+                            )
+                        }
+                    }
                 }
             }
         } else {
@@ -127,87 +196,20 @@ fun SettingsScreen(
                 )
 
                 // KAART 2: Vertrekplaats Thuis
-                GlassCard {
-                    GlassSectionHeader(text = SettingsStrings.HOME_TITLE)
-                    Spacer(modifier = Modifier.height(8.dp))
-                    val home = uiState.profile.homeLocation
-                    Text(
-                        text = if (home == null) {
-                            SettingsStrings.HOME_PROMPT
-                        } else {
-                            SettingsStrings.homeLocationSavedStatus(home)
-                        },
-                        color = colors.titleText,
-                        style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp),
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = SettingsStrings.HOME_INTRO,
-                        color = colors.subtitleText,
-                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
-                    )
-                    Spacer(modifier = Modifier.height(14.dp))
-                    GlassSecondaryButton(
-                        text = if (home == null) {
-                            SettingsStrings.HOME_SAVE_BUTTON
-                        } else {
-                            SettingsStrings.HOME_UPDATE_BUTTON
-                        },
-                        onClick = onUpdateHomeLocationClick,
-                        enabled = controlsEnabled,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    Spacer(modifier = Modifier.height(10.dp))
-                    GlassOutlinedButton(
-                        text = SettingsStrings.HOME_PICK_ON_MAP_BUTTON,
-                        onClick = { onPickHomeOnMapClick(null, null) },
-                        enabled = controlsEnabled,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
+                HomeLocationSettingsCard(
+                    uiState = uiState,
+                    controlsEnabled = controlsEnabled,
+                    onUpdateHomeLocationClick = onUpdateHomeLocationClick,
+                    onPickHomeOnMapClick = onPickHomeOnMapClick,
+                )
 
                 // KAART 3: Persoonsgegevens & rol
-                GlassCard {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                    ) {
-                        GlassSectionHeader(text = SettingsStrings.PROFILE_CARD_TITLE)
-                        GlassBadge(
-                            text = if (uiState.profile.role == UserRole.PROJECT_COORDINATOR) {
-                                SettingsStrings.ROLE_BADGE_COORDINATOR
-                            } else {
-                                SettingsStrings.ROLE_BADGE_OBSERVER
-                            },
-                            style = if (uiState.isProfileComplete) {
-                                GlassBadgeStyle.OK
-                            } else {
-                                GlassBadgeStyle.IMPROVED
-                            },
-                        )
-                    }
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text(
-                        text = SettingsStrings.buildProfileCardSummary(uiState.profile),
-                        color = if (uiState.isProfileComplete) colors.subtitleText else colors.orange,
-                        style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp),
-                    )
-                    Spacer(modifier = Modifier.height(12.dp))
-                    GlassSecondaryButton(
-                        text = SettingsStrings.EDIT_PROFILE_BUTTON,
-                        onClick = onEditProfileClick,
-                        enabled = controlsEnabled,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    Spacer(modifier = Modifier.height(10.dp))
-                    GlassOutlinedButton(
-                        text = SettingsStrings.OPEN_ADMIN_PROFILE_BUTTON,
-                        onClick = onOpenAdminProfileClick,
-                        enabled = controlsEnabled,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
+                ProfileSettingsCard(
+                    uiState = uiState,
+                    controlsEnabled = controlsEnabled,
+                    onEditProfileClick = onEditProfileClick,
+                    onOpenAdminProfileClick = onOpenAdminProfileClick,
+                )
 
                 // KAART 4: Offline kaartcache-beheer
                 if (uiState.isOfflineCacheSupported) {
@@ -371,6 +373,105 @@ private fun UtmBlocksSettingsCard(
         GlassOutlinedButton(
             text = SettingsStrings.UTM_ADD_BUTTON,
             onClick = onAddManualUtmBlockClick,
+            enabled = controlsEnabled,
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+}
+
+@Composable
+private fun HomeLocationSettingsCard(
+    uiState: SettingsUiState,
+    controlsEnabled: Boolean,
+    onUpdateHomeLocationClick: () -> Unit,
+    onPickHomeOnMapClick: (Double?, Double?) -> Unit,
+) {
+    val colors = AthenaGlassTheme.colors
+    GlassCard {
+        GlassSectionHeader(text = SettingsStrings.HOME_TITLE)
+        Spacer(modifier = Modifier.height(8.dp))
+        val home = uiState.profile.homeLocation
+        Text(
+            text = if (home == null) {
+                SettingsStrings.HOME_PROMPT
+            } else {
+                SettingsStrings.homeLocationSavedStatus(home)
+            },
+            color = colors.titleText,
+            style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp),
+        )
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(
+            text = SettingsStrings.HOME_INTRO,
+            color = colors.subtitleText,
+            style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
+        )
+        Spacer(modifier = Modifier.height(14.dp))
+        GlassSecondaryButton(
+            text = if (home == null) {
+                SettingsStrings.HOME_SAVE_BUTTON
+            } else {
+                SettingsStrings.HOME_UPDATE_BUTTON
+            },
+            onClick = onUpdateHomeLocationClick,
+            enabled = controlsEnabled,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Spacer(modifier = Modifier.height(10.dp))
+        GlassOutlinedButton(
+            text = SettingsStrings.HOME_PICK_ON_MAP_BUTTON,
+            onClick = { onPickHomeOnMapClick(null, null) },
+            enabled = controlsEnabled,
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+}
+
+@Composable
+private fun ProfileSettingsCard(
+    uiState: SettingsUiState,
+    controlsEnabled: Boolean,
+    onEditProfileClick: () -> Unit,
+    onOpenAdminProfileClick: () -> Unit,
+) {
+    val colors = AthenaGlassTheme.colors
+    GlassCard {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            GlassSectionHeader(text = SettingsStrings.PROFILE_CARD_TITLE)
+            GlassBadge(
+                text = if (uiState.profile.role == UserRole.PROJECT_COORDINATOR) {
+                    SettingsStrings.ROLE_BADGE_COORDINATOR
+                } else {
+                    SettingsStrings.ROLE_BADGE_OBSERVER
+                },
+                style = if (uiState.isProfileComplete) {
+                    GlassBadgeStyle.OK
+                } else {
+                    GlassBadgeStyle.IMPROVED
+                },
+            )
+        }
+        Spacer(modifier = Modifier.height(8.dp))
+        Text(
+            text = SettingsStrings.buildProfileCardSummary(uiState.profile),
+            color = if (uiState.isProfileComplete) colors.subtitleText else colors.orange,
+            style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp),
+        )
+        Spacer(modifier = Modifier.height(12.dp))
+        GlassSecondaryButton(
+            text = SettingsStrings.EDIT_PROFILE_BUTTON,
+            onClick = onEditProfileClick,
+            enabled = controlsEnabled,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Spacer(modifier = Modifier.height(10.dp))
+        GlassOutlinedButton(
+            text = SettingsStrings.OPEN_ADMIN_PROFILE_BUTTON,
+            onClick = onOpenAdminProfileClick,
             enabled = controlsEnabled,
             modifier = Modifier.fillMaxWidth(),
         )

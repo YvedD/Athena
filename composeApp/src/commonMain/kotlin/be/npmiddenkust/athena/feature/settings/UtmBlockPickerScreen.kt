@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
@@ -70,6 +71,7 @@ fun UtmBlockPickerScreen(
     modifier: Modifier = Modifier,
 ) {
     val colors = AthenaGlassTheme.colors
+    val isTablet = AthenaGlassTheme.isTabletLayout
     val scene = remember(
         uiState.effectiveMapLayer,
         uiState.utmGrid,
@@ -103,9 +105,12 @@ fun UtmBlockPickerScreen(
             // Zwevend Glassmorph kop-paneel
             GlassCard(
                 modifier = Modifier
-                    .align(Alignment.TopCenter)
+                    .align(if (isTablet) Alignment.TopStart else Alignment.TopCenter)
+                    .then(
+                        if (isTablet) Modifier.widthIn(max = GlassDimensions.TabletMapPanelMaxWidth) else Modifier,
+                    )
                     .fillMaxWidth()
-                    .padding(start = 12.dp, top = 10.dp, end = 12.dp),
+                    .padding(start = if (isTablet) 16.dp else 12.dp, top = 10.dp, end = 12.dp),
                 cornerRadius = GlassRadii.DialogCompact,
                 showTopHighlight = true,
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
@@ -215,9 +220,12 @@ fun UtmBlockPickerScreen(
             // Zwevend Glassmorph onderpaneel met geselecteerde hokken + Bewaren
             GlassCard(
                 modifier = Modifier
-                    .align(Alignment.BottomCenter)
+                    .align(if (isTablet) Alignment.BottomStart else Alignment.BottomCenter)
+                    .then(
+                        if (isTablet) Modifier.widthIn(max = GlassDimensions.TabletMapPanelMaxWidth) else Modifier,
+                    )
                     .fillMaxWidth()
-                    .padding(start = 12.dp, end = 12.dp, bottom = 12.dp),
+                    .padding(start = if (isTablet) 16.dp else 12.dp, end = 12.dp, bottom = 12.dp),
                 cornerRadius = GlassRadii.DialogCompact,
                 showTopHighlight = true,
                 contentPadding = PaddingValues(

@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -25,6 +26,7 @@ import be.npmiddenkust.athena.designsystem.AthenaGlassTheme
 import be.npmiddenkust.athena.designsystem.GlassBorders
 import be.npmiddenkust.athena.designsystem.GlassCard
 import be.npmiddenkust.athena.designsystem.GlassConfirmDialog
+import be.npmiddenkust.athena.designsystem.GlassDimensions
 import be.npmiddenkust.athena.designsystem.GlassProgressDialog
 import be.npmiddenkust.athena.designsystem.GlassRadii
 import be.npmiddenkust.athena.designsystem.NightVisionRedScrim
@@ -58,6 +60,7 @@ fun RepositionMapScreen(
     modifier: Modifier = Modifier,
 ) {
     val colors = AthenaGlassTheme.colors
+    val isTablet = AthenaGlassTheme.isTabletLayout
     val scene = remember(
         uiState.effectiveMapLayer,
         uiState.isRedLightEnabled,
@@ -99,9 +102,12 @@ fun RepositionMapScreen(
                 onToggleRedLight = onToggleRedLight,
                 onRecenterClick = onRecenterClick,
                 modifier = Modifier
-                    .align(Alignment.TopCenter)
+                    .align(if (isTablet) Alignment.TopStart else Alignment.TopCenter)
+                    .then(
+                        if (isTablet) Modifier.widthIn(max = GlassDimensions.TabletMapPanelMaxWidth) else Modifier,
+                    )
                     .fillMaxWidth()
-                    .padding(start = 12.dp, top = 10.dp, end = 12.dp),
+                    .padding(start = if (isTablet) 16.dp else 12.dp, top = 10.dp, end = 12.dp),
             )
 
             RepositionBottomPanel(
@@ -112,9 +118,12 @@ fun RepositionMapScreen(
                 onResetAllClick = onResetAllClick,
                 onCancelClick = onBackClick,
                 modifier = Modifier
-                    .align(Alignment.BottomCenter)
+                    .align(if (isTablet) Alignment.BottomStart else Alignment.BottomCenter)
+                    .then(
+                        if (isTablet) Modifier.widthIn(max = GlassDimensions.TabletMapPanelMaxWidth) else Modifier,
+                    )
                     .fillMaxWidth()
-                    .padding(start = 12.dp, end = 12.dp, bottom = 12.dp),
+                    .padding(start = if (isTablet) 16.dp else 12.dp, end = 12.dp, bottom = 12.dp),
             )
 
             if (uiState.isLoading) {

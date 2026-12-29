@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -18,6 +19,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -35,6 +37,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -50,6 +53,7 @@ import be.npmiddenkust.athena.designsystem.GlassIcons
 import be.npmiddenkust.athena.designsystem.GlassOutlinedButton
 import be.npmiddenkust.athena.designsystem.GlassPrimaryButton
 import be.npmiddenkust.athena.designsystem.GlassProgressDialog
+import be.npmiddenkust.athena.designsystem.GlassRadii
 import be.npmiddenkust.athena.designsystem.GlassSecondaryButton
 import be.npmiddenkust.athena.designsystem.NightVisionRedScrim
 import org.jetbrains.compose.resources.DrawableResource
@@ -96,6 +100,9 @@ fun StartScreen(
     modifier: Modifier = Modifier,
 ) {
     val colors = AthenaGlassTheme.colors
+    val windowSizeClass = AthenaGlassTheme.windowSizeClass
+    val isTablet = windowSizeClass.isTabletLayout
+    val isExpanded = windowSizeClass.isExpandedLayout
     val owlPainter = painterResource(GlassBackdrops.Steenuil)
     val scrollState = rememberScrollState()
 
@@ -112,7 +119,7 @@ fun StartScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .alpha(0.9f)
-                .blur(GlassDimensions.BackdropBlurPhone),
+                .blur(if (isTablet) GlassDimensions.BackdropBlurTablet else GlassDimensions.BackdropBlurPhone),
         )
 
         // Laag 1b: Scherpe gecentreerde steenuil
@@ -124,6 +131,14 @@ fun StartScreen(
                 .fillMaxSize()
                 .alpha(0.9f),
         )
+
+        if (isTablet) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = GlassDimensions.BackdropDimAlphaTablet)),
+            )
+        }
 
         // Laag 2: Sterke glass-scrim
         Box(
@@ -143,155 +158,99 @@ fun StartScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .verticalScroll(scrollState)
-                    .padding(start = 20.dp, top = 84.dp, end = 20.dp, bottom = 24.dp),
+                    .padding(
+                        start = if (isTablet) 32.dp else 20.dp,
+                        top = 84.dp,
+                        end = if (isTablet) 32.dp else 20.dp,
+                        bottom = 24.dp,
+                    ),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
             ) {
-                // Optionele update-knop + badge (alleen op platformen met eigen updater, bv. Android; uit op iOS)
-                if (uiState.isUpdateFeatureSupported) {
-                    Box(
-                        modifier = Modifier.padding(bottom = 8.dp),
+                if (isExpanded) {
+                    StartExpandedContent(
+                        uiState = uiState,
+                        owlPainter = owlPainter,
+                        onCheckUpdatesClick = onCheckUpdatesClick,
+                        onStartNavigationClick = onStartNavigationClick,
+                        onStartProtocolClick = onStartProtocolClick,
+                        onOpenOverviewAndObservationsClick = onOpenOverviewAndObservationsClick,
+                        onOpenCoordinatorMapClick = onOpenCoordinatorMapClick,
+                        onOpenAdministrationClick = onOpenAdministrationClick,
+                        onExitAppClick = onExitAppClick,
+                    )
+                } else {
+                    Column(
+                        modifier = Modifier
+                            .then(
+                                if (isTablet) {
+                                    Modifier.widthIn(max = GlassDimensions.TabletHeroCardMaxWidth)
+                                } else {
+                                    Modifier
+                                },
+                            )
+                            .fillMaxWidth(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        GlassOutlinedButton(
-                            text = StartStrings.CHECK_FOR_UPDATES,
-                            onClick = onCheckUpdatesClick,
-                            enabled = !uiState.isClosingApp,
-                            leadingIcon = {
-                                Icon(
-                                    painter = painterResource(GlassIcons.Sync),
-                                    contentDescription = null,
-                                    tint = colors.cyanBright,
-                                    modifier = Modifier.size(20.dp),
-                                )
-                            },
+                        StartUpdateButtonSection(
+                            uiState = uiState,
+                            onCheckUpdatesClick = onCheckUpdatesClick,
                         )
 
-                        if (uiState.hasUpdateAvailableBadge) {
-                            StartAlertBadge(
-                                containerColor = colors.red,
-                                borderColor = null,
-                                modifier = Modifier
-                                    .align(Alignment.TopEnd)
-                                    .offset(x = 4.dp, y = (-4).dp),
+                        // Schermtitel
+                        Text(
+                            text = StartStrings.START_TITLE,
+                            color = colors.titleText,
+                            textAlign = TextAlign.Center,
+                            style = MaterialTheme.typography.displaySmall.copy(
+                                fontSize = 28.sp,
+                                fontWeight = FontWeight.Bold,
+                            ),
+                            modifier = Modifier.padding(bottom = 4.dp),
+                        )
+
+                        // Scherm-subtitel
+                        Text(
+                            text = StartStrings.START_SUBTITLE,
+                            color = colors.subtitleText,
+                            textAlign = TextAlign.Center,
+                            style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp),
+                            modifier = Modifier.padding(bottom = 18.dp),
+                        )
+
+                        // Centrale GlassCard met profielsamenvatting en actieknoppen
+                        GlassCard(
+                            modifier = Modifier.fillMaxWidth(),
+                            cornerRadius = 24.dp,
+                            borderWidth = 1.dp,
+                            borderColor = colors.cyanStroke,
+                            containerColor = colors.cardBg,
+                            contentPadding = PaddingValues(20.dp),
+                        ) {
+                            Text(
+                                text = uiState.profileSummary,
+                                color = colors.subtitleText,
+                                textAlign = TextAlign.Center,
+                                style = MaterialTheme.typography.bodyLarge.copy(
+                                    fontSize = 15.sp,
+                                    lineHeight = 21.sp,
+                                ),
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+
+                            Spacer(modifier = Modifier.height(20.dp))
+
+                            StartActionButtons(
+                                uiState = uiState,
+                                onStartNavigationClick = onStartNavigationClick,
+                                onStartProtocolClick = onStartProtocolClick,
+                                onOpenOverviewAndObservationsClick = onOpenOverviewAndObservationsClick,
+                                onOpenCoordinatorMapClick = onOpenCoordinatorMapClick,
+                                onOpenAdministrationClick = onOpenAdministrationClick,
+                                onExitAppClick = onExitAppClick,
                             )
                         }
                     }
-                }
-
-                // Schermtitel
-                Text(
-                    text = StartStrings.START_TITLE,
-                    color = colors.titleText,
-                    textAlign = TextAlign.Center,
-                    style = MaterialTheme.typography.displaySmall.copy(
-                        fontSize = 28.sp,
-                        fontWeight = FontWeight.Bold,
-                    ),
-                    modifier = Modifier.padding(bottom = 4.dp),
-                )
-
-                // Scherm-subtitel
-                Text(
-                    text = StartStrings.START_SUBTITLE,
-                    color = colors.subtitleText,
-                    textAlign = TextAlign.Center,
-                    style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp),
-                    modifier = Modifier.padding(bottom = 18.dp),
-                )
-
-                // Centrale GlassCard met profielsamenvatting en actieknoppen
-                GlassCard(
-                    modifier = Modifier.fillMaxWidth(),
-                    cornerRadius = 24.dp,
-                    borderWidth = 1.dp,
-                    borderColor = colors.cyanStroke,
-                    containerColor = colors.cardBg,
-                    contentPadding = PaddingValues(20.dp),
-                ) {
-                    Text(
-                        text = uiState.profileSummary,
-                        color = colors.subtitleText,
-                        textAlign = TextAlign.Center,
-                        style = MaterialTheme.typography.bodyLarge.copy(
-                            fontSize = 15.sp,
-                            lineHeight = 21.sp,
-                        ),
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-
-                    Spacer(modifier = Modifier.height(20.dp))
-
-                    // 1. Start navigatie
-                    GlassSecondaryButton(
-                        text = StartStrings.START_NAVIGATION_BUTTON,
-                        onClick = onStartNavigationClick,
-                        enabled = !uiState.isClosingApp,
-                        minHeight = 52.dp,
-                        modifier = Modifier.fillMaxWidth(),
-                        leadingIcon = {
-                            Image(
-                                painter = painterResource(GlassIcons.MenuDirections),
-                                contentDescription = null,
-                                modifier = Modifier.size(22.dp),
-                            )
-                        },
-                    )
-
-                    Spacer(modifier = Modifier.height(10.dp))
-
-                    // 2. Start protocol
-                    GlassPrimaryButton(
-                        text = StartStrings.START_PROTOCOL_BUTTON,
-                        onClick = onStartProtocolClick,
-                        enabled = !uiState.isClosingApp,
-                        minHeight = 52.dp,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-
-                    Spacer(modifier = Modifier.height(10.dp))
-
-                    // 3. Overzichtskaart & waarnemingen
-                    GlassSecondaryButton(
-                        text = StartStrings.START_OPEN_OVERVIEW_AND_OBSERVATIONS,
-                        onClick = onOpenOverviewAndObservationsClick,
-                        enabled = !uiState.isClosingApp,
-                        minHeight = 52.dp,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-
-                    // 4. Totaalkaart openen (enkel voor Projectverantwoordelijke)
-                    if (uiState.isCoordinator) {
-                        Spacer(modifier = Modifier.height(10.dp))
-                        GlassSecondaryButton(
-                            text = StartStrings.START_OPEN_COORDINATOR_TOTAL_MAP,
-                            onClick = onOpenCoordinatorMapClick,
-                            enabled = !uiState.isClosingApp,
-                            minHeight = 52.dp,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(10.dp))
-
-                    // 5. Administratie & Export / Administratie & Totaalkaart
-                    GlassSecondaryButton(
-                        text = uiState.administrationButtonLabel,
-                        onClick = onOpenAdministrationClick,
-                        enabled = !uiState.isClosingApp,
-                        minHeight = 52.dp,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-
-                    Spacer(modifier = Modifier.height(10.dp))
-
-                    // 6. App afsluiten
-                    GlassOutlinedButton(
-                        text = uiState.exitButtonLabel,
-                        onClick = onExitAppClick,
-                        enabled = !uiState.isClosingApp,
-                        minHeight = 52.dp,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
                 }
             }
 
@@ -394,6 +353,231 @@ fun StartScreen(
     if (!progressMessage.isNullOrBlank()) {
         GlassProgressDialog(message = progressMessage)
     }
+}
+
+/**
+ * 2-koloms startscherm voor `EXPANDED` schermen (`>= 840.dp`):
+ * links hero-kaart met steenuil-accent, titel, profiel en update-knop; rechts de actieknoppen.
+ */
+@Composable
+private fun StartExpandedContent(
+    uiState: StartUiState,
+    owlPainter: Painter,
+    onCheckUpdatesClick: () -> Unit,
+    onStartNavigationClick: () -> Unit,
+    onStartProtocolClick: () -> Unit,
+    onOpenOverviewAndObservationsClick: () -> Unit,
+    onOpenCoordinatorMapClick: () -> Unit,
+    onOpenAdministrationClick: () -> Unit,
+    onExitAppClick: () -> Unit,
+) {
+    val colors = AthenaGlassTheme.colors
+    Row(
+        modifier = Modifier
+            .widthIn(max = GlassDimensions.TabletFormMaxWidth)
+            .fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(28.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        GlassCard(
+            modifier = Modifier.weight(0.95f),
+            cornerRadius = 24.dp,
+            borderWidth = 1.dp,
+            borderColor = colors.cyanStroke,
+            containerColor = colors.cardBg,
+            contentPadding = PaddingValues(24.dp),
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Image(
+                    painter = owlPainter,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .aspectRatio(1.6f)
+                        .clip(RoundedCornerShape(GlassRadii.Card)),
+                )
+                Spacer(modifier = Modifier.height(16.dp))
+                Text(
+                    text = StartStrings.START_TITLE,
+                    color = colors.titleText,
+                    textAlign = TextAlign.Center,
+                    style = MaterialTheme.typography.displaySmall.copy(
+                        fontSize = 28.sp,
+                        fontWeight = FontWeight.Bold,
+                    ),
+                    modifier = Modifier.padding(bottom = 4.dp),
+                )
+                Text(
+                    text = StartStrings.START_SUBTITLE,
+                    color = colors.subtitleText,
+                    textAlign = TextAlign.Center,
+                    style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp),
+                    modifier = Modifier.padding(bottom = 14.dp),
+                )
+                Text(
+                    text = uiState.profileSummary,
+                    color = colors.subtitleText,
+                    textAlign = TextAlign.Center,
+                    style = MaterialTheme.typography.bodyLarge.copy(
+                        fontSize = 15.sp,
+                        lineHeight = 21.sp,
+                    ),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                if (uiState.isUpdateFeatureSupported) {
+                    Spacer(modifier = Modifier.height(16.dp))
+                    StartUpdateButtonSection(
+                        uiState = uiState,
+                        onCheckUpdatesClick = onCheckUpdatesClick,
+                    )
+                }
+            }
+        }
+
+        GlassCard(
+            modifier = Modifier
+                .weight(1.05f)
+                .widthIn(max = GlassDimensions.TabletHeroCardMaxWidth),
+            cornerRadius = 24.dp,
+            borderWidth = 1.dp,
+            borderColor = colors.cyanStroke,
+            containerColor = colors.cardBg,
+            contentPadding = PaddingValues(24.dp),
+        ) {
+            StartActionButtons(
+                uiState = uiState,
+                onStartNavigationClick = onStartNavigationClick,
+                onStartProtocolClick = onStartProtocolClick,
+                onOpenOverviewAndObservationsClick = onOpenOverviewAndObservationsClick,
+                onOpenCoordinatorMapClick = onOpenCoordinatorMapClick,
+                onOpenAdministrationClick = onOpenAdministrationClick,
+                onExitAppClick = onExitAppClick,
+            )
+        }
+    }
+}
+
+@Composable
+private fun StartUpdateButtonSection(
+    uiState: StartUiState,
+    onCheckUpdatesClick: () -> Unit,
+) {
+    if (!uiState.isUpdateFeatureSupported) return
+    val colors = AthenaGlassTheme.colors
+    Box(
+        modifier = Modifier.padding(bottom = 8.dp),
+    ) {
+        GlassOutlinedButton(
+            text = StartStrings.CHECK_FOR_UPDATES,
+            onClick = onCheckUpdatesClick,
+            enabled = !uiState.isClosingApp,
+            leadingIcon = {
+                Icon(
+                    painter = painterResource(GlassIcons.Sync),
+                    contentDescription = null,
+                    tint = colors.cyanBright,
+                    modifier = Modifier.size(20.dp),
+                )
+            },
+        )
+
+        if (uiState.hasUpdateAvailableBadge) {
+            StartAlertBadge(
+                containerColor = colors.red,
+                borderColor = null,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .offset(x = 4.dp, y = (-4).dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun StartActionButtons(
+    uiState: StartUiState,
+    onStartNavigationClick: () -> Unit,
+    onStartProtocolClick: () -> Unit,
+    onOpenOverviewAndObservationsClick: () -> Unit,
+    onOpenCoordinatorMapClick: () -> Unit,
+    onOpenAdministrationClick: () -> Unit,
+    onExitAppClick: () -> Unit,
+) {
+    // 1. Start navigatie
+    GlassSecondaryButton(
+        text = StartStrings.START_NAVIGATION_BUTTON,
+        onClick = onStartNavigationClick,
+        enabled = !uiState.isClosingApp,
+        minHeight = 52.dp,
+        modifier = Modifier.fillMaxWidth(),
+        leadingIcon = {
+            Image(
+                painter = painterResource(GlassIcons.MenuDirections),
+                contentDescription = null,
+                modifier = Modifier.size(22.dp),
+            )
+        },
+    )
+
+    Spacer(modifier = Modifier.height(10.dp))
+
+    // 2. Start protocol
+    GlassPrimaryButton(
+        text = StartStrings.START_PROTOCOL_BUTTON,
+        onClick = onStartProtocolClick,
+        enabled = !uiState.isClosingApp,
+        minHeight = 52.dp,
+        modifier = Modifier.fillMaxWidth(),
+    )
+
+    Spacer(modifier = Modifier.height(10.dp))
+
+    // 3. Overzichtskaart & waarnemingen
+    GlassSecondaryButton(
+        text = StartStrings.START_OPEN_OVERVIEW_AND_OBSERVATIONS,
+        onClick = onOpenOverviewAndObservationsClick,
+        enabled = !uiState.isClosingApp,
+        minHeight = 52.dp,
+        modifier = Modifier.fillMaxWidth(),
+    )
+
+    // 4. Totaalkaart openen (enkel voor Projectverantwoordelijke)
+    if (uiState.isCoordinator) {
+        Spacer(modifier = Modifier.height(10.dp))
+        GlassSecondaryButton(
+            text = StartStrings.START_OPEN_COORDINATOR_TOTAL_MAP,
+            onClick = onOpenCoordinatorMapClick,
+            enabled = !uiState.isClosingApp,
+            minHeight = 52.dp,
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+
+    Spacer(modifier = Modifier.height(10.dp))
+
+    // 5. Administratie & Export / Administratie & Totaalkaart
+    GlassSecondaryButton(
+        text = uiState.administrationButtonLabel,
+        onClick = onOpenAdministrationClick,
+        enabled = !uiState.isClosingApp,
+        minHeight = 52.dp,
+        modifier = Modifier.fillMaxWidth(),
+    )
+
+    Spacer(modifier = Modifier.height(10.dp))
+
+    // 6. App afsluiten
+    GlassOutlinedButton(
+        text = uiState.exitButtonLabel,
+        onClick = onExitAppClick,
+        enabled = !uiState.isClosingApp,
+        minHeight = 52.dp,
+        modifier = Modifier.fillMaxWidth(),
+    )
 }
 
 /**

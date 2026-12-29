@@ -66,6 +66,7 @@ data class FieldMapUiState(
     val pendingAutoStartProtocolOnFirstGpsFix: Boolean = false,
     val activeOwlPickRequest: ProtocolOwlPickRequest? = null,
     val pendingLocationPick: PendingObservationDraft? = null,
+    val activeObservationEditor: PendingObservationDraft? = null,
     val simultaneousSession: SimultaneousPlacementSession? = null,
     val voiceCaptureState: VoiceCaptureState = VoiceCaptureState.IDLE,
     val dialogState: FieldMapDialogState = FieldMapDialogState.None,
@@ -100,7 +101,7 @@ data class FieldMapUiState(
         get() = protocol.phase != ProtocolPhase.IDLE
 
     val showPickBanner: Boolean
-        get() = simultaneousSession != null || activeOwlPickRequest != null
+        get() = simultaneousSession != null || activeOwlPickRequest != null || pendingLocationPick != null
 
     val showProtocolOverlayRoot: Boolean
         get() = showProtocolCard || showPickBanner
@@ -112,12 +113,14 @@ data class FieldMapUiState(
         get() = pendingAutoStartProtocolOnFirstGpsFix &&
             !isOverviewMode &&
             !showProtocolCard &&
-            simultaneousSession == null
+            simultaneousSession == null &&
+            pendingLocationPick == null
 
     val showStartProtocolButton: Boolean
         get() = !isOverviewMode &&
             !showProtocolCard &&
             simultaneousSession == null &&
+            pendingLocationPick == null &&
             !showGpsWaitBanner
 
     val showVoiceButton: Boolean
@@ -219,18 +222,46 @@ data class FieldMapUiState(
             ProtocolPhase.IDLE -> ""
         }
 
+    val activeEditorProtocolSubtitle: String?
+        get() {
+            if (protocol.phase == ProtocolPhase.IDLE) return null
+            val parts = buildList {
+                if (protocolPhaseTitle.isNotBlank()) add(protocolPhaseTitle)
+                if (protocol.phase.isActive) add(protocolCompactTimerText)
+                if (protocol.stationUtmCode.isNotBlank()) add("UTM ${protocol.stationUtmCode}")
+            }
+            return parts.joinToString(" · ").ifBlank { null }
+        }
+
     val pickBannerText: String?
         get() {
             val sim = simultaneousSession
             if (sim != null) {
-                return "Plaats simultaan exemplaar ${sim.nextExemplarNumber} van " +
-                    "${sim.totalExpectedCount} op de kaart (tik op de roeppositie)"
+                return "Simultaan exemplaar ${sim.nextExemplarNumber} van " +
+                    "${sim.totalExpectedCount} — tik op de Veldkaart waar dit exemplaar roept"
+            }
+            if (pendingLocationPick != null) {
+                return "Tik op de Veldkaart om de waarnemingslocatie te kiezen"
             }
             val pick = activeOwlPickRequest ?: return null
             return if (pick.species.equals(FieldMapHelpers.SPECIES_TAWNY_OWL, ignoreCase = true)) {
                 "Tik op de kaart waar de Bosuil roept of zit"
             } else {
                 "Tik waar de Steenuil roept (1 of meerdere exemplaren, of gebruik spraakinvoer)"
+            }
+        }
+
+    val pickBannerProgressText: String?
+        get() {
+            val sim = simultaneousSession ?: return null
+            val placedCount = sim.placedObservations.size
+            val nextNumber = sim.nextExemplarNumber
+            return (1..sim.totalExpectedCount).joinToString(" · ") { index ->
+                when {
+                    index <= placedCount -> "Ex. $index ✓"
+                    index == nextNumber -> "Ex. $index (nu)"
+                    else -> "Ex. $index"
+                }
             }
         }
 

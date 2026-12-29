@@ -11,7 +11,11 @@ plugins {
 kotlin {
     android {
         namespace = "be.npmiddenkust.athena.composeapp"
-        compileSdk = 37
+        compileSdk {
+            version = release(37) {
+                minorApiLevel = 2
+            }
+        }
         minSdk = 26
 
         compilerOptions {

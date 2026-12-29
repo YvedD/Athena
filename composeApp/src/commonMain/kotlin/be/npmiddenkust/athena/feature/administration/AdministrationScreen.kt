@@ -3,8 +3,10 @@ package be.npmiddenkust.athena.feature.administration
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -67,6 +69,7 @@ fun AdministrationScreen(
     modifier: Modifier = Modifier,
 ) {
     val colors = AthenaGlassTheme.colors
+    val isTablet = AthenaGlassTheme.isTabletLayout
     val controlsEnabled = !uiState.isBusy
     val scrollState = rememberScrollState()
 
@@ -80,6 +83,7 @@ fun AdministrationScreen(
         backdropResource = GlassBackdrops.Steenuil,
         backdropBlurRadius = GlassDimensions.BackdropBlurPhone,
         scrimStrength = GlassScrimStrength.STRONG,
+        maxContentWidth = GlassDimensions.TabletFormMaxWidth,
         header = {
             GlassScreenHeader(
                 title = AdministrationStrings.TITLE,
@@ -119,6 +123,71 @@ fun AdministrationScreen(
                         color = colors.subtitleText,
                         style = MaterialTheme.typography.bodyMedium,
                     )
+                }
+            }
+        } else if (isTablet) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(scrollState)
+                    .padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 28.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    verticalAlignment = Alignment.Top,
+                ) {
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(14.dp),
+                    ) {
+                        RoleProfileSection(
+                            form = uiState.form,
+                            controlsEnabled = controlsEnabled,
+                            onFormChange = onFormChange,
+                            onRoleSelected = onRoleSelected,
+                            onSaveClick = onSaveRoleSettingsClick,
+                        )
+
+                        if (uiState.isPersistedCoordinator) {
+                            CoordinatorImportSection(
+                                submissions = uiState.coordinatorSubmissions,
+                                canScanImportsFolder = uiState.canScanImportsFolder,
+                                includeOwnData = uiState.includeOwnDataInCoordinatorExport,
+                                controlsEnabled = controlsEnabled,
+                                onImportSubmissionsClick = onImportSubmissionsClick,
+                                onScanImportsFolderClick = onScanImportsFolderClick,
+                                onOpenTotalMapClick = onOpenTotalMapClick,
+                                onIncludeOwnDataChanged = onIncludeOwnDataChanged,
+                                onExportConsolidatedClick = onExportConsolidatedClick,
+                                onDeleteSubmissionClick = onRequestDeleteSubmission,
+                            )
+                        }
+                    }
+
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(14.dp),
+                    ) {
+                        ExchangeAndExportSection(
+                            uiState = uiState,
+                            controlsEnabled = controlsEnabled,
+                            onScopeSelected = onScopeSelected,
+                            onYearSelected = onYearSelected,
+                            onToggleRound = onToggleRound,
+                            onToggleUtm = onToggleUtm,
+                            onEmailClick = onEmailToCoordinatorClick,
+                            onSaveExchangeJsonClick = onSaveExchangeJsonClick,
+                            onExportScientificClick = onExportScientificClick,
+                        )
+
+                        if (uiState.isHardResetSupported) {
+                            HardResetSection(
+                                controlsEnabled = controlsEnabled,
+                                onRequestHardResetClick = onRequestHardResetClick,
+                            )
+                        }
+                    }
                 }
             }
         } else {

@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -40,6 +41,7 @@ import be.npmiddenkust.athena.designsystem.GlassCard
 import be.npmiddenkust.athena.designsystem.GlassDimensions
 import be.npmiddenkust.athena.designsystem.GlassOutlinedButton
 import be.npmiddenkust.athena.designsystem.GlassRadii
+import be.npmiddenkust.athena.designsystem.NightVisionRedScrim
 import be.npmiddenkust.athena.map.AthenaMapSurface
 import be.npmiddenkust.athena.map.BoundingBoxData
 
@@ -71,6 +73,7 @@ fun CoordinatorOverviewScreen(
     modifier: Modifier = Modifier,
 ) {
     val colors = AthenaGlassTheme.colors
+    val isTablet = AthenaGlassTheme.isTabletLayout
 
     BoxWithConstraints(
         modifier = modifier
@@ -101,9 +104,12 @@ fun CoordinatorOverviewScreen(
             // Glazen bovenbalk: navigatie, live samenvatting, kaartlaag & uitklapbaar filterpaneel
             GlassCard(
                 modifier = Modifier
-                    .align(Alignment.TopCenter)
+                    .align(if (isTablet) Alignment.TopStart else Alignment.TopCenter)
+                    .then(
+                        if (isTablet) Modifier.widthIn(max = GlassDimensions.TabletMapPanelMaxWidth) else Modifier,
+                    )
                     .fillMaxWidth()
-                    .padding(start = 10.dp, top = 10.dp, end = 10.dp),
+                    .padding(start = if (isTablet) 14.dp else 10.dp, top = 10.dp, end = 10.dp),
                 cornerRadius = GlassRadii.DialogCompact,
                 borderWidth = GlassBorders.Dialog,
                 showTopHighlight = true,
@@ -217,7 +223,10 @@ fun CoordinatorOverviewScreen(
             if (uiState.isCompletelyEmpty && !uiState.isLoading && uiState.popupSelection == null) {
                 GlassCard(
                     modifier = Modifier
-                        .align(Alignment.BottomCenter)
+                        .align(if (isTablet) Alignment.BottomStart else Alignment.BottomCenter)
+                        .then(
+                            if (isTablet) Modifier.widthIn(max = GlassDimensions.TabletMapPanelMaxWidth) else Modifier,
+                        )
                         .fillMaxWidth()
                         .padding(14.dp),
                     cornerRadius = GlassRadii.DialogCompact,
@@ -249,9 +258,12 @@ fun CoordinatorOverviewScreen(
                 enter = slideInVertically(initialOffsetY = { it / 3 }) + fadeIn(),
                 exit = slideOutVertically(targetOffsetY = { it / 3 }) + fadeOut(),
                 modifier = Modifier
-                    .align(Alignment.BottomCenter)
+                    .align(if (isTablet) Alignment.BottomEnd else Alignment.BottomCenter)
+                    .then(
+                        if (isTablet) Modifier.widthIn(max = GlassDimensions.TabletMapPanelMaxWidth) else Modifier,
+                    )
                     .fillMaxWidth()
-                    .padding(start = 10.dp, end = 10.dp, bottom = 12.dp),
+                    .padding(start = 10.dp, end = if (isTablet) 14.dp else 10.dp, bottom = 12.dp),
             ) {
                 uiState.popupSelection?.let { selection ->
                     CoordinatorMarkerPopupSheet(
@@ -264,5 +276,7 @@ fun CoordinatorOverviewScreen(
                 }
             }
         }
+
+        NightVisionRedScrim()
     }
 }

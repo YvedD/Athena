@@ -27,7 +27,6 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
-import org.osmdroid.util.GeoPoint
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -49,7 +48,7 @@ class AssignedRouteActivity : AppCompatActivity() {
                     onPersistCachedRoute = { points, mode ->
                         OfflineMapCacheManager.saveCachedRoutePolyline(
                             context = appContext,
-                            points = points.map { GeoPoint(it.latitude, it.longitude) },
+                            points = points,
                             mode = mode,
                         )
                     },
@@ -141,20 +140,30 @@ class AssignedRouteActivity : AppCompatActivity() {
     }
 
     private fun launchPngExport(fileNamePrefix: String, distanceKm: Double) {
-        try {
-            val caption = getString(R.string.route_png_caption_format, distanceKm)
-            val bitmap = RouteMapPngExporter.captureHighResolutionMap(window.decorView, caption)
-            if (bitmap == null) {
-                Toast.makeText(this, getString(R.string.route_calc_first), Toast.LENGTH_SHORT).show()
-                return
+        lifecycleScope.launch {
+            try {
+                val caption = getString(R.string.route_png_caption_format, distanceKm)
+                val bitmap = RouteMapPngExporter.captureHighResolutionMap(window, caption)
+                if (bitmap == null) {
+                    Toast.makeText(
+                        this@AssignedRouteActivity,
+                        getString(R.string.route_calc_first),
+                        Toast.LENGTH_SHORT,
+                    ).show()
+                    return@launch
+                }
+                pendingExport?.recycle()
+                pendingExport = bitmap
+                val timestamp = SimpleDateFormat("yyyyMMdd-HHmm", Locale.US).format(Date())
+                savePngLauncher.launch("$fileNamePrefix-$timestamp.png")
+            } catch (error: OutOfMemoryError) {
+                Log.e("AssignedRouteActivity", "PNG-kaart exporteren mislukt", error)
+                Toast.makeText(
+                    this@AssignedRouteActivity,
+                    getString(R.string.route_png_too_large),
+                    Toast.LENGTH_LONG,
+                ).show()
             }
-            pendingExport?.recycle()
-            pendingExport = bitmap
-            val timestamp = SimpleDateFormat("yyyyMMdd-HHmm", Locale.US).format(Date())
-            savePngLauncher.launch("$fileNamePrefix-$timestamp.png")
-        } catch (error: OutOfMemoryError) {
-            Log.e("AssignedRouteActivity", "PNG-kaart exporteren mislukt", error)
-            Toast.makeText(this, getString(R.string.route_png_too_large), Toast.LENGTH_LONG).show()
         }
     }
 

@@ -10,7 +10,11 @@ plugins {
 kotlin {
     android {
         namespace = "be.npmiddenkust.athena.core.designsystem"
-        compileSdk = 37
+        compileSdk {
+            version = release(37) {
+                minorApiLevel = 2
+            }
+        }
         minSdk = 26
 
         compilerOptions {
@@ -34,10 +38,11 @@ kotlin {
             api(libs.compose.ui)
             api(libs.compose.components.resources)
             implementation(libs.compose.ui.tooling.preview)
+            implementation(libs.maplibre.compose)
+            implementation(libs.kotlinx.serialization.json)
         }
         androidMain.dependencies {
             implementation(libs.androidx.core.ktx)
-            implementation("org.osmdroid:osmdroid-android:6.1.20")
         }
     }
 }

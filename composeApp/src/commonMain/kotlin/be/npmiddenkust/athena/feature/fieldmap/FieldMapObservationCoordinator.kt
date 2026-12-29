@@ -79,6 +79,7 @@ internal class FieldMapObservationCoordinator(
         individualCount: Int = 1,
         simultaneous: Boolean = false,
         stationVisitId: String = "",
+        hasExplicitTargetPin: Boolean = target != null,
     ): PendingObservationDraft? {
         val stationCell = UtmUtil.cellFor(observer.latitude, observer.longitude) ?: return null
         val targetCell = target?.let { UtmUtil.cellFor(it.latitude, it.longitude) }
@@ -149,6 +150,7 @@ internal class FieldMapObservationCoordinator(
             recentNightObservations = contextData.second,
             existingRoundDatesByRound = contextData.third,
             stationVisitId = stationVisitId,
+            hasExplicitTargetPin = hasExplicitTargetPin && target != null && targetCell != null,
         )
     }
 
