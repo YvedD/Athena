@@ -189,8 +189,8 @@ actual fun AthenaMapSurface(
                     boxReq.box.latSouth,
                     boxReq.box.lonWest
                 )
-                mapView.post {
-                    if (mapView.width > 0 && mapView.height > 0) {
+                fun applyZoomBox() {
+                    runCatching {
                         mapView.zoomToBoundingBox(
                             osmdroidBox,
                             boxReq.animate,
@@ -198,6 +198,17 @@ actual fun AthenaMapSurface(
                             boxReq.maxZoom,
                             null
                         )
+                    }
+                }
+                mapView.post {
+                    if (mapView.width > 0 && mapView.height > 0) {
+                        applyZoomBox()
+                    } else {
+                        mapView.post {
+                            if (mapView.width > 0 && mapView.height > 0) {
+                                applyZoomBox()
+                            }
+                        }
                     }
                 }
             } else if (camera.requestId != lastAppliedCameraRequestId && camera.center.isValid) {

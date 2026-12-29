@@ -44,6 +44,11 @@ internal class OsmMarkersAndArrowsOverlay : Overlay() {
         textAlign = Paint.Align.CENTER
         isFakeBoldText = true
     }
+    private val countTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.WHITE
+        textAlign = Paint.Align.CENTER
+        isFakeBoldText = true
+    }
     private val homeLabelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.WHITE
         isFakeBoldText = true
@@ -90,6 +95,7 @@ internal class OsmMarkersAndArrowsOverlay : Overlay() {
             checkStrokePaint.strokeWidth = 2f * density
             badgeBorderPaint.strokeWidth = 1.3f * density
             badgeTextPaint.textSize = 11f * density
+            countTextPaint.textSize = 11f * density
             homeLabelPaint.textSize = 13f * density
             headingArrowPaint.strokeWidth = 3f * density
         }
@@ -242,36 +248,45 @@ internal class OsmMarkersAndArrowsOverlay : Overlay() {
         density: Float,
         isRed: Boolean
     ) {
+        val hasMultiCount = marker.count > 1
+        val radius = when {
+            hasMultiCount -> 10.5f * density
+            marker.isSelected -> 10f * density
+            else -> 8f * density
+        }
         if (marker.isSelected) {
             val accent = marker.badgeBorderColorArgb?.toInt()
                 ?: if (isRed) 0xFFD94B2B.toInt() else 0xFF38BDF8.toInt()
             fillPaint.color = Color.argb(72, Color.red(accent), Color.green(accent), Color.blue(accent))
             strokePaint.color = accent
-            strokePaint.strokeWidth = 2.5f * density
-            canvas.drawCircle(cx, cy, 18f * density, fillPaint)
-            canvas.drawCircle(cx, cy, 18f * density, strokePaint)
+            strokePaint.strokeWidth = 2.6f * density
+            val glowR = (if (hasMultiCount) 19f else 18f) * density
+            canvas.drawCircle(cx, cy, glowR, fillPaint)
+            canvas.drawCircle(cx, cy, glowR, strokePaint)
         }
-        val outerR = (if (marker.isSelected) 10f else 8f) * density
-        val innerR = (if (marker.isSelected) 7.5f else 6f) * density
-        fillPaint.color = if (isRed) 0xFFF5C6B8.toInt() else Color.WHITE
-        canvas.drawCircle(cx, cy, outerR, fillPaint)
+        fillPaint.color = if (isRed) 0xCC0A0000.toInt() else 0xCC080E14.toInt()
+        canvas.drawCircle(cx, cy, radius + 2.2f * density, fillPaint)
+
         fillPaint.color = marker.colorArgb?.toInt()
             ?: if (isRed) 0xFFD94B2B.toInt() else 0xFFE53935.toInt()
-        canvas.drawCircle(cx, cy, innerR, fillPaint)
+        strokePaint.color = if (isRed) 0xFFF5C6B8.toInt() else Color.WHITE
+        strokePaint.strokeWidth = 2.2f * density
+        canvas.drawCircle(cx, cy, radius, fillPaint)
+        canvas.drawCircle(cx, cy, radius, strokePaint)
 
-        val badgeText = when {
-            marker.badgeCode.isNotBlank() && marker.count > 1 -> "${marker.badgeCode}×${marker.count}"
-            marker.badgeCode.isNotBlank() -> marker.badgeCode
-            marker.count > 1 -> "×${marker.count}"
-            else -> ""
+        if (hasMultiCount) {
+            countTextPaint.color = if (isRed) 0xFFF5C6B8.toInt() else Color.WHITE
+            val countYOffset = (countTextPaint.descent() + countTextPaint.ascent()) / 2f
+            canvas.drawText(marker.count.toString(), cx, cy - countYOffset, countTextPaint)
         }
-        if (badgeText.isNotBlank()) {
+
+        if (marker.badgeCode.isNotBlank()) {
             val border = marker.badgeBorderColorArgb?.toInt() ?: when {
                 marker.isSimultaneous -> if (isRed) 0xD98C3B1E.toInt() else 0xFF22C55E.toInt()
                 isRed -> 0xFFD94B2B.toInt()
                 else -> 0xFF38BDF8.toInt()
             }
-            drawBadgeAt(canvas, cx + 16f * density, cy - 16f * density, badgeText, border, density, isRed)
+            drawBadgeAt(canvas, cx + 16f * density, cy - 16f * density, marker.badgeCode, border, density, isRed)
         }
     }
 

@@ -36,6 +36,17 @@ internal class OsmPolygonsAndCirclesOverlay : Overlay() {
         textAlign = Paint.Align.CENTER
         isFakeBoldText = true
     }
+    private val centerLabelHalo = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeJoin = Paint.Join.ROUND
+        textAlign = Paint.Align.CENTER
+        isFakeBoldText = true
+    }
+    private val centerLabelText = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
+        textAlign = Paint.Align.CENTER
+        isFakeBoldText = true
+    }
     private val ringFill = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
     private val ringStroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
     private val ringCenterFill = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
@@ -65,6 +76,9 @@ internal class OsmPolygonsAndCirclesOverlay : Overlay() {
             cachedDensity = density
             badgeStroke.strokeWidth = 1.1f * density
             badgeText.textSize = 11f * density
+            centerLabelText.textSize = 12f * density
+            centerLabelHalo.textSize = 12f * density
+            centerLabelHalo.strokeWidth = 3.5f * density
             ringStroke.strokeWidth = 2f * density
             dashedRingEffect = DashPathEffect(floatArrayOf(10f * density, 7f * density), 0f)
             ringCenterStroke.strokeWidth = 2f * density
@@ -83,14 +97,20 @@ internal class OsmPolygonsAndCirclesOverlay : Overlay() {
         val projection = mapView.projection
         val isRed = scene.layer.isRedLight
         val minBadgeWidthPx = 64f * density
+        val minCenterLabelWidthPx = 44f * density
         val textYOffset = (badgeText.descent() + badgeText.ascent()) / 2f
+        val centerTextYOffset = (centerLabelText.descent() + centerLabelText.ascent()) / 2f
         badgeBg.color = if (isRed) 0xCC1A0505.toInt() else 0xBF0E141D.toInt()
+        centerLabelHalo.color = if (isRed) 0xE60A0000.toInt() else 0xE6080E14.toInt()
+        centerLabelText.color = if (isRed) 0xFFF5C6B8.toInt() else Color.WHITE
 
         for (poly in polygons) {
             if (poly.corners.size < 3) continue
             path.reset()
             var minX = Float.MAX_VALUE
             var minY = Float.MAX_VALUE
+            var sumX = 0f
+            var sumY = 0f
             var firstX = 0f
             var firstY = 0f
             var secondX = 0f
@@ -99,6 +119,8 @@ internal class OsmPolygonsAndCirclesOverlay : Overlay() {
                 toPixels(projection, poly.corners[i], p0)
                 val x = p0.x.toFloat()
                 val y = p0.y.toFloat()
+                sumX += x
+                sumY += y
                 if (i == 0) {
                     path.moveTo(x, y)
                     firstX = x
@@ -136,7 +158,14 @@ internal class OsmPolygonsAndCirclesOverlay : Overlay() {
             }
             if (badgeLabel.isNotBlank()) {
                 val widthPx = hypot((secondX - firstX).toDouble(), (secondY - firstY).toDouble()).toFloat()
-                if (widthPx >= minBadgeWidthPx) {
+                if (poly.centerLabel) {
+                    if (widthPx >= minCenterLabelWidthPx) {
+                        val cx = sumX / poly.corners.size
+                        val cy = (sumY / poly.corners.size) - centerTextYOffset
+                        canvas.drawText(badgeLabel, cx, cy, centerLabelHalo)
+                        canvas.drawText(badgeLabel, cx, cy, centerLabelText)
+                    }
+                } else if (widthPx >= minBadgeWidthPx) {
                     val padH = 6f * density
                     val padV = 3f * density
                     val inset = 6f * density

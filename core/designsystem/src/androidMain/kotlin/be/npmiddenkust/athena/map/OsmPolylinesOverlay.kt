@@ -36,9 +36,17 @@ internal class OsmPolylinesOverlay : Overlay() {
         strokeCap = Paint.Cap.ROUND
         strokeJoin = Paint.Join.ROUND
     }
+    private val bearingCasingPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeCap = Paint.Cap.ROUND
+    }
     private val bearingLinePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeCap = Paint.Cap.ROUND
+    }
+    private val bearingArrowOutlinePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeJoin = Paint.Join.ROUND
     }
     private val bearingArrowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
     private val simCasingPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -85,7 +93,9 @@ internal class OsmPolylinesOverlay : Overlay() {
         val density = mapView.context.resources.displayMetrics.density
         if (density != cachedDensity) {
             cachedDensity = density
-            bearingLinePaint.strokeWidth = 2.6f * density
+            bearingCasingPaint.strokeWidth = 4.6f * density
+            bearingLinePaint.strokeWidth = 2.8f * density
+            bearingArrowOutlinePaint.strokeWidth = 1.8f * density
             simCasingPaint.strokeWidth = 5.4f * density
             simDashedPaint.strokeWidth = 3f * density
             simDashedPaint.pathEffect = DashPathEffect(floatArrayOf(9f * density, 6f * density), 0f)
@@ -212,19 +222,23 @@ internal class OsmPolylinesOverlay : Overlay() {
         val len = hypot(dx.toDouble(), dy.toDouble()).toFloat()
         if (len < 2f) return
 
+        val casingColor = if (isRed) 0xB30A0000.toInt() else 0xB30D1110.toInt()
         val color = line.colorArgb?.toInt()
             ?: if (isRed) 0xE6C85A17.toInt() else 0xFFFFC107.toInt()
+        bearingCasingPaint.color = casingColor
         bearingLinePaint.color = color
+        bearingArrowOutlinePaint.color = casingColor
         bearingArrowPaint.color = color
 
         val ux = dx / len
         val uy = dy / len
-        val retract = 8f * density
+        val retract = 11f * density
         val headLen = 10f * density
         val halfWidth = 5f * density
         val tipX = if (len > retract + headLen) ex - ux * retract else ex
         val tipY = if (len > retract + headLen) ey - uy * retract else ey
 
+        canvas.drawLine(sx, sy, tipX, tipY, bearingCasingPaint)
         canvas.drawLine(sx, sy, tipX, tipY, bearingLinePaint)
         if (len > headLen * 1.4f) {
             val baseX = tipX - ux * headLen
@@ -236,6 +250,7 @@ internal class OsmPolylinesOverlay : Overlay() {
             arrowPath.lineTo(baseX + sideX, baseY + sideY)
             arrowPath.lineTo(baseX - sideX, baseY - sideY)
             arrowPath.close()
+            canvas.drawPath(arrowPath, bearingArrowOutlinePaint)
             canvas.drawPath(arrowPath, bearingArrowPaint)
         }
     }

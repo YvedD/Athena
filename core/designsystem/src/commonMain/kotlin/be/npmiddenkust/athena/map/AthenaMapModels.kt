@@ -180,7 +180,8 @@ data class MapPolygonModel(
     val roundNumber: Int = 1,
     val fillColorArgb: Long? = null,
     val strokeColorArgb: Long? = null,
-    val strokeWidthDp: Float = 1.6f
+    val strokeWidthDp: Float = 1.6f,
+    val centerLabel: Boolean = false
 )
 
 /**
