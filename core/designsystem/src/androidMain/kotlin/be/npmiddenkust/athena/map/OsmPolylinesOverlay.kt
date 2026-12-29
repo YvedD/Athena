@@ -1,6 +1,7 @@
 package be.npmiddenkust.athena.map
 
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.DashPathEffect
 import android.graphics.Paint
 import android.graphics.Path
@@ -60,6 +61,18 @@ internal class OsmPolylinesOverlay : Overlay() {
         style = Paint.Style.STROKE
         strokeJoin = Paint.Join.ROUND
     }
+    private val ghostLinePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeCap = Paint.Cap.ROUND
+    }
+    private val ghostFillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+    private val ghostStrokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+    private val shiftBadgeBgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+    private val shiftBadgeBorderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+    private val shiftBadgeTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        textAlign = Paint.Align.CENTER
+        isFakeBoldText = true
+    }
 
     fun updateScene(newScene: AthenaMapScene) {
         scene = newScene
@@ -79,6 +92,12 @@ internal class OsmPolylinesOverlay : Overlay() {
             simArrowOutlinePaint.strokeWidth = 2.2f * density
             routeDashedEffect = DashPathEffect(floatArrayOf(10f * density, 7f * density), 0f)
             routeArrowOutlinePaint.strokeWidth = 1.5f * density
+            ghostLinePaint.strokeWidth = 2.6f * density
+            ghostLinePaint.pathEffect = DashPathEffect(floatArrayOf(8f * density, 7f * density), 0f)
+            ghostStrokePaint.strokeWidth = 2f * density
+            ghostStrokePaint.pathEffect = DashPathEffect(floatArrayOf(5f * density, 4f * density), 0f)
+            shiftBadgeBorderPaint.strokeWidth = 1.6f * density
+            shiftBadgeTextPaint.textSize = 11.5f * density
         }
 
         val projection = mapView.projection
@@ -89,6 +108,7 @@ internal class OsmPolylinesOverlay : Overlay() {
                 MapPolylineKind.ROUTE -> drawRoute(canvas, projection, line, density, isRed)
                 MapPolylineKind.BEARING_ARROW -> drawBearingArrow(canvas, projection, line, density, isRed)
                 MapPolylineKind.SIMULTANEOUS_LINK -> drawSimultaneousArrow(canvas, projection, line, density, isRed)
+                MapPolylineKind.GHOST_SHIFT -> drawGhostShift(canvas, projection, line, density, isRed)
             }
         }
     }
@@ -293,6 +313,56 @@ internal class OsmPolylinesOverlay : Overlay() {
         arrowPath.close()
         canvas.drawPath(arrowPath, simArrowOutlinePaint)
         canvas.drawPath(arrowPath, simArrowFillPaint)
+    }
+
+    private fun drawGhostShift(
+        canvas: Canvas,
+        projection: org.osmdroid.views.Projection,
+        line: MapPolylineModel,
+        density: Float,
+        isRed: Boolean
+    ) {
+        toPixels(projection, line.points.first(), p0)
+        toPixels(projection, line.points.last(), p1)
+        val ox = p0.x.toFloat()
+        val oy = p0.y.toFloat()
+        val cx = p1.x.toFloat()
+        val cy = p1.y.toFloat()
+
+        val accentColor = line.colorArgb?.toInt()
+            ?: if (isRed) 0xFFD94B2B.toInt() else 0xFF38BDF8.toInt()
+        ghostLinePaint.color = if (isRed) 0xCCCF4F2C.toInt() else 0xCCF5F8FA.toInt()
+        ghostFillPaint.color = if (isRed) 0x554D0000 else 0x66121A24
+        ghostStrokePaint.color = if (isRed) 0xCCB84A24.toInt() else 0xCCB0BEC5.toInt()
+
+        canvas.drawLine(ox, oy, cx, cy, ghostLinePaint)
+
+        val ghostRadius = 7.5f * density
+        canvas.drawCircle(ox, oy, ghostRadius, ghostFillPaint)
+        canvas.drawCircle(ox, oy, ghostRadius, ghostStrokePaint)
+
+        if (line.label.isNotBlank()) {
+            val distPx = hypot((cx - ox).toDouble(), (cy - oy).toDouble())
+            if (distPx >= 26.0 * density) {
+                val midX = (ox + cx) / 2f
+                val midY = (oy + cy) / 2f - 10f * density
+                val padH = 6.5f * density
+                val height = 19f * density
+                val radius = height / 2f
+                val textWidth = shiftBadgeTextPaint.measureText(line.label)
+                val halfW = maxOf(radius, textWidth / 2f + padH)
+                val halfH = height / 2f
+
+                shiftBadgeBgPaint.color = if (isRed) 0xE61A0505.toInt() else 0xE6121A24.toInt()
+                shiftBadgeBorderPaint.color = accentColor
+                shiftBadgeTextPaint.color = if (isRed) 0xFFF5C6B8.toInt() else Color.WHITE
+
+                canvas.drawRoundRect(midX - halfW, midY - halfH, midX + halfW, midY + halfH, radius, radius, shiftBadgeBgPaint)
+                canvas.drawRoundRect(midX - halfW, midY - halfH, midX + halfW, midY + halfH, radius, radius, shiftBadgeBorderPaint)
+                val yOffset = (shiftBadgeTextPaint.descent() + shiftBadgeTextPaint.ascent()) / 2f
+                canvas.drawText(line.label, midX, midY - yOffset, shiftBadgeTextPaint)
+            }
+        }
     }
 
     private fun toPixels(projection: org.osmdroid.views.Projection, coord: GeoCoordinate, out: Point) {

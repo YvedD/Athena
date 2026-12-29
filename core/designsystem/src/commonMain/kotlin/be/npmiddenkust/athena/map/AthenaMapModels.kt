@@ -109,6 +109,7 @@ data class MapMarkerModel(
     val title: String = "",
     val subtitle: String = "",
     val badgeCode: String = "",
+    val badgeBorderColorArgb: Long? = null,
     val count: Int = 1,
     val colorArgb: Long? = null,
     val isSimultaneous: Boolean = false,
@@ -128,11 +129,14 @@ enum class MapPolylineKind {
     BEARING_ARROW,
 
     /** Groene gestippelde dubbelpijl (`◄- - - -►`) tussen simultane exemplaren. */
-    SIMULTANEOUS_LINK
+    SIMULTANEOUS_LINK,
+
+    /** Gestippelde verschuivingslijn van oude (ghost) naar nieuwe positie met meter-badge. */
+    GHOST_SHIFT
 }
 
 /**
- * Platformonafhankelijk polylijnmodel (routes, peilingspijlen en simultaanpijlen).
+ * Platformonafhankelijk polylijnmodel (routes, peilingspijlen, simultaanpijlen en verschuivingen).
  */
 @Immutable
 data class MapPolylineModel(
@@ -143,7 +147,8 @@ data class MapPolylineModel(
     val strokeWidthDp: Float = 3f,
     val dashed: Boolean = false,
     val showDirectionArrows: Boolean = false,
-    val casingColorArgb: Long? = null
+    val casingColorArgb: Long? = null,
+    val label: String = ""
 )
 
 /**

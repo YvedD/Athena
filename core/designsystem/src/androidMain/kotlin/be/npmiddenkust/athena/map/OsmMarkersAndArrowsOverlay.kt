@@ -161,18 +161,33 @@ internal class OsmMarkersAndArrowsOverlay : Overlay() {
         density: Float,
         isRed: Boolean
     ) {
-        val radius = (if (marker.isSelected) 9.5f else 8f) * density
+        if (marker.isSelected) {
+            val accent = marker.badgeBorderColorArgb?.toInt()
+                ?: if (isRed) 0xFFD94B2B.toInt() else 0xFF38BDF8.toInt()
+            fillPaint.color = Color.argb(64, Color.red(accent), Color.green(accent), Color.blue(accent))
+            strokePaint.color = accent
+            strokePaint.strokeWidth = 2.5f * density
+            canvas.drawCircle(cx, cy, 19f * density, fillPaint)
+            canvas.drawCircle(cx, cy, 19f * density, strokePaint)
+        }
+        val radius = (if (marker.isSelected) 10.5f else 8f) * density
         val fill = marker.colorArgb?.toInt()
             ?: if (isRed) 0xFFD94B2B.toInt() else 0xFF43A047.toInt()
         val outline = if (isRed) 0xFFF5C6B8.toInt() else Color.WHITE
-        drawDotMarker(canvas, cx, cy, radius, fill, outline, 1.5f * density)
+        drawDotMarker(canvas, cx, cy, radius, fill, outline, 1.8f * density)
 
         checkStrokePaint.color = outline
         checkPath.reset()
-        checkPath.moveTo(cx - 3.2f * density, cy + 0.2f * density)
-        checkPath.lineTo(cx - 0.8f * density, cy + 2.8f * density)
-        checkPath.lineTo(cx + 3.8f * density, cy - 2.6f * density)
+        checkPath.moveTo(cx - 3.6f * density, cy + 0.2f * density)
+        checkPath.lineTo(cx - 0.9f * density, cy + 3.1f * density)
+        checkPath.lineTo(cx + 4.2f * density, cy - 2.9f * density)
         canvas.drawPath(checkPath, checkStrokePaint)
+
+        if (marker.title.isNotBlank()) {
+            val border = marker.badgeBorderColorArgb?.toInt()
+                ?: if (isRed) 0xFFD94B2B.toInt() else 0xFF80D97A.toInt()
+            drawBadgeAt(canvas, cx, cy + 23f * density, marker.title, border, density, isRed)
+        }
     }
 
     private fun drawHomeMarker(
@@ -227,6 +242,15 @@ internal class OsmMarkersAndArrowsOverlay : Overlay() {
         density: Float,
         isRed: Boolean
     ) {
+        if (marker.isSelected) {
+            val accent = marker.badgeBorderColorArgb?.toInt()
+                ?: if (isRed) 0xFFD94B2B.toInt() else 0xFF38BDF8.toInt()
+            fillPaint.color = Color.argb(72, Color.red(accent), Color.green(accent), Color.blue(accent))
+            strokePaint.color = accent
+            strokePaint.strokeWidth = 2.5f * density
+            canvas.drawCircle(cx, cy, 18f * density, fillPaint)
+            canvas.drawCircle(cx, cy, 18f * density, strokePaint)
+        }
         val outerR = (if (marker.isSelected) 10f else 8f) * density
         val innerR = (if (marker.isSelected) 7.5f else 6f) * density
         fillPaint.color = if (isRed) 0xFFF5C6B8.toInt() else Color.WHITE
@@ -242,7 +266,12 @@ internal class OsmMarkersAndArrowsOverlay : Overlay() {
             else -> ""
         }
         if (badgeText.isNotBlank()) {
-            drawBadge(canvas, cx, cy, badgeText, marker.isSimultaneous, density, isRed)
+            val border = marker.badgeBorderColorArgb?.toInt() ?: when {
+                marker.isSimultaneous -> if (isRed) 0xD98C3B1E.toInt() else 0xFF22C55E.toInt()
+                isRed -> 0xFFD94B2B.toInt()
+                else -> 0xFF38BDF8.toInt()
+            }
+            drawBadgeAt(canvas, cx + 16f * density, cy - 16f * density, badgeText, border, density, isRed)
         }
     }
 
@@ -255,8 +284,23 @@ internal class OsmMarkersAndArrowsOverlay : Overlay() {
         density: Float,
         isRed: Boolean
     ) {
-        val bx = cx + 16f * density
-        val by = cy - 16f * density
+        val borderColor = when {
+            isSimultaneous -> if (isRed) 0xD98C3B1E.toInt() else 0xFF22C55E.toInt()
+            isRed -> 0xFFD94B2B.toInt()
+            else -> 0xFF38BDF8.toInt()
+        }
+        drawBadgeAt(canvas, cx + 16f * density, cy - 16f * density, text, borderColor, density, isRed)
+    }
+
+    private fun drawBadgeAt(
+        canvas: Canvas,
+        bx: Float,
+        by: Float,
+        text: String,
+        borderColor: Int,
+        density: Float,
+        isRed: Boolean
+    ) {
         val padH = 6f * density
         val badgeH = 18f * density
         val radius = 9f * density
@@ -266,11 +310,7 @@ internal class OsmMarkersAndArrowsOverlay : Overlay() {
         val yOffset = (badgeTextPaint.descent() + badgeTextPaint.ascent()) / 2f
 
         badgeBgPaint.color = if (isRed) 0xE61A0505.toInt() else 0xE6121A24.toInt()
-        badgeBorderPaint.color = when {
-            isSimultaneous -> if (isRed) 0xD98C3B1E.toInt() else 0xFF22C55E.toInt()
-            isRed -> 0xFFD94B2B.toInt()
-            else -> 0xFF38BDF8.toInt()
-        }
+        badgeBorderPaint.color = borderColor
         badgeTextPaint.color = if (isRed) 0xFFF5C6B8.toInt() else Color.WHITE
 
         canvas.drawRoundRect(bx - halfW, by - halfH, bx + halfW, by + halfH, radius, radius, badgeBgPaint)
