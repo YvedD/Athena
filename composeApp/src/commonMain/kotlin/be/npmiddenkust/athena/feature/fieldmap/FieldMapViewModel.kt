@@ -267,11 +267,44 @@ class FieldMapViewModel(
     }
 
     fun centerOnLocationOrStation() {
-        val target = FieldMapSceneBuilder.resolveAnchoredObserverPosition(_uiState.value)
+        val state = _uiState.value
+        if (state.isOverviewMode) {
+            val cam = FieldMapSpatialHelper.buildOverviewCamera(
+                observations = state.observations,
+                stationVisits = state.stationVisits,
+                requestId = ++cameraRequestCounter,
+                animate = true,
+            )
+            if (cam != null) {
+                _uiState.update { it.copy(camera = cam) }
+            } else {
+                emitMessage("Geen standplaatsen of waarnemingen met kaartlocatie")
+            }
+            return
+        }
+        val target = FieldMapSceneBuilder.resolveAnchoredObserverPosition(state)
         if (target != null) {
-            moveCamera(target, zoom = maxOf(_uiState.value.camera.zoom, 15.0), animate = true)
+            moveCamera(target, zoom = maxOf(state.camera.zoom, 15.0), animate = true)
         } else {
             _events.trySend(FieldMapEvent.RequestLocationPermission)
+        }
+    }
+
+    fun openManualObservation() {
+        val state = _uiState.value
+        if (state.isOverviewMode) return
+        val point = FieldMapSceneBuilder.resolveAnchoredObserverPosition(state) ?: state.lastCenter
+        openManualObservationAtTap(point)
+    }
+
+    fun syncThemeModeFromHost(mode: NightVisionMode) {
+        val cur = _uiState.value
+        if (cur.themeMode == mode) return
+        _uiState.update {
+            it.copy(
+                themeMode = mode,
+                isSatelliteMode = if (mode == NightVisionMode.RED_LIGHT) false else it.isSatelliteMode,
+            )
         }
     }
 

@@ -1,24 +1,125 @@
 package be.npmiddenkust.athena
 
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
-import android.view.View
+import android.view.KeyEvent
+import android.view.WindowManager
 import android.widget.Toast
+import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowInsetsCompat
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
-import be.npmiddenkust.athena.databinding.ActivityMainBinding
+import be.npmiddenkust.athena.data.AthenaPreferencesProvider
+import be.npmiddenkust.athena.data.FieldSurveyVisitRepository
+import be.npmiddenkust.athena.data.ObservationBatchRepository
+import be.npmiddenkust.athena.data.StationVisitRepository
+import be.npmiddenkust.athena.data.SurveyDatabaseProvider
+import be.npmiddenkust.athena.data.SurveyRoundStore
+import be.npmiddenkust.athena.designsystem.AthenaGlassTheme
+import be.npmiddenkust.athena.designsystem.NightVisionMode
+import be.npmiddenkust.athena.feature.fieldmap.FieldMapEvent
+import be.npmiddenkust.athena.feature.fieldmap.FieldMapLaunchMode
+import be.npmiddenkust.athena.feature.fieldmap.FieldMapScreen
+import be.npmiddenkust.athena.feature.fieldmap.FieldMapViewModel
+import be.npmiddenkust.athena.feature.fieldmap.PendingProtocolStart
+import be.npmiddenkust.athena.map.MapSubGridLineStyle
+import be.npmiddenkust.athena.platform.AndroidLocationAndCompassProvider
+import be.npmiddenkust.athena.platform.AndroidProtocolAudioController
+import be.npmiddenkust.athena.platform.AndroidVoiceCaptureController
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
+/**
+ * Dunne Compose-host voor de Veldkaart & Overzichtskaart ([FieldMapScreen]), inclusief
+ * Android runtime-permissies (`ACCESS_FINE_LOCATION`, `RECORD_AUDIO`, `POST_NOTIFICATIONS`,
+ * `BLUETOOTH_CONNECT`), Bluetooth HID-knopondersteuning en roodlicht-nachtzichtmodus.
+ */
 class MainActivity : AppCompatActivity() {
 
-    private lateinit var binding: ActivityMainBinding
+    private var protocolControllerRef: AndroidProtocolAudioController? = null
+    private var pendingNotificationProtocolStart: PendingProtocolStart? = null
+    private var requestedBluetoothConnectOnce: Boolean = false
 
-    private val pickStorage: androidx.activity.result.ActivityResultLauncher<Intent> =
+    private val viewModel: FieldMapViewModel by viewModels {
+        val appContext = applicationContext
+        val initialMode = resolveComposeNightMode()
+        val subGridStyle = MapSubGridLineStyle.fromConfigString(
+            getString(R.string.map_subgrid_500m_line_style),
+        )
+        object : ViewModelProvider.Factory {
+            @Suppress("UNCHECKED_CAST")
+            override fun <T : ViewModel> create(modelClass: Class<T>): T {
+                val db = SurveyDatabaseProvider.database(appContext)
+                val fieldVisitRepo = FieldSurveyVisitRepository(db)
+                val roundRepo = SurveyRoundStore.repository(appContext)
+                val protocolCtrl = AndroidProtocolAudioController(
+                    context = appContext,
+                    protocolStateFlow = ProtocolSessionController.state,
+                    onStartError = { ProtocolSessionController.setState(it) },
+                    onResetToIdle = { ProtocolSessionController.resetToIdle() },
+                )
+                protocolControllerRef = protocolCtrl
+                return FieldMapViewModel(
+                    surveyDao = db.surveyDao(),
+                    fieldVisitRepository = fieldVisitRepo,
+                    stationVisitRepository = StationVisitRepository(db, fieldVisitRepo, roundRepo),
+                    observationBatchRepository = ObservationBatchRepository(db, fieldVisitRepo, roundRepo),
+                    userProfileRepository = UserProfileStore.repository(appContext),
+                    nightVisionPreferencesRepository = NightVisionPreferencesRepository(
+                        AthenaPreferencesProvider(appContext).nightVisionDataStore,
+                    ),
+                    locationAndCompassProvider = AndroidLocationAndCompassProvider(appContext),
+                    voiceCaptureController = AndroidVoiceCaptureController(appContext),
+                    protocolAudioController = protocolCtrl,
+                    initialThemeMode = initialMode,
+                    subGridLineStyle = subGridStyle,
+                    onProjectDataChanged = { ProjectDataJsonStore.syncAsync(appContext) },
+                    onPersistThemeMode = { mode ->
+                        NightVisionHelper.setUserSelectedMode(appContext, toHelperMode(mode))
+                    },
+                ) as T
+            }
+        }
+    }
+
+    private val locationPermissionLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { results ->
+            val granted = results[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
+                results[Manifest.permission.ACCESS_COARSE_LOCATION] == true
+            viewModel.onLocationPermissionResult(granted)
+        }
+
+    private val audioPermissionLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            viewModel.onAudioPermissionResult(granted)
+        }
+
+    private val notificationPermissionLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) {
+            val pending = pendingNotificationProtocolStart ?: return@registerForActivityResult
+            pendingNotificationProtocolStart = null
+            viewModel.proceedWithProtocolLaunch(pending)
+        }
+
+    private val bluetoothPermissionLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) {
+            // Optionele permissie voor gekoppelde Bluetooth-speaker/HID-knop; protocol blijft altijd bruikbaar.
+        }
+
+    private val pickStorage: ActivityResultLauncher<Intent> =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
             val uri = result.data?.data
             if (uri == null) {
@@ -40,74 +141,105 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-    override fun onResume() {
-        super.onResume()
-        ProjectDataJsonStore.syncAsync(this)
-    }
-
     override fun onCreate(savedInstanceState: Bundle?) {
         AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_YES)
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
 
-        binding = ActivityMainBinding.inflate(layoutInflater)
-        setContentView(binding.root)
-        binding.mainBackdropContainer.visibility = View.GONE
-        binding.toolbar.inflateMenu(R.menu.main_toolbar_menu)
-        binding.toolbar.setOnMenuItemClickListener { item ->
-            when (item.itemId) {
-                R.id.action_administration -> {
-                    startActivity(Intent(this, AdministrationActivity::class.java))
-                    true
-                }
-                R.id.action_settings -> {
-                    startActivity(Intent(this, SettingsActivity::class.java))
-                    true
-                }
-                R.id.action_app_update -> {
-                    startActivity(Intent(this, StartActivity::class.java))
-                    true
-                }
-                else -> false
-            }
-        }
+        val appContext = applicationContext
+        OfflineMapCacheManager.applyConfigurationDefaults(appContext)
+        lifecycleScope.launch(Dispatchers.IO) { OfflineMapCacheManager.configure(appContext) }
 
-        ViewCompat.setOnApplyWindowInsetsListener(binding.main) { v, insets ->
-            val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-            v.setPadding(systemBars.left, systemBars.top, systemBars.right, systemBars.bottom)
-            insets
-        }
-
-        binding.bottomNav.setOnItemSelectedListener { item ->
-            when (item.itemId) {
-                R.id.nav_map -> {
-                    showMapTab()
-                    true
-                }
-                R.id.nav_observations -> {
-                    startActivity(Intent(this, ObservationsActivity::class.java))
-                    false
-                }
-                R.id.nav_start -> {
-                    startActivity(Intent(this, StartActivity::class.java))
-                    false
-                }
-                else -> false
-            }
-        }
-
-        // Eerste (her)installatie: toegang vragen; daarna mappen altijd off-main controleren/aanmaken.
         if (savedInstanceState == null) {
             lifecycleScope.launch {
-                val ready = AthenaStorage.isStorageReady(applicationContext)
+                val ready = AthenaStorage.isStorageReady(appContext)
                 if (!ready && !isFinishing && !isDestroyed) {
                     launchStoragePicker()
                 }
             }
-            binding.bottomNav.selectedItemId = R.id.nav_map
             handleLaunchModeIntent(intent)
-        } else {
-            syncUiForCurrentFragment()
+        }
+
+        setContent {
+            val uiState by viewModel.uiState.collectAsState()
+
+            LaunchedEffect(uiState.isRedLightMode) {
+                NightVisionHelper.applyWindowNightDimming(
+                    window = window,
+                    redLightEnabled = uiState.isRedLightMode,
+                    includeRedScrim = false,
+                )
+            }
+            LaunchedEffect(viewModel) {
+                viewModel.events.collect(::handleFieldMapEvent)
+            }
+
+            AthenaGlassTheme(nightVisionMode = uiState.themeMode) {
+                FieldMapScreen(
+                    uiState = uiState,
+                    onMapViewportChanged = { center, zoom, box ->
+                        viewModel.onMapViewportChanged(center, zoom, box)
+                    },
+                    onMapTap = { coord, bounds, w, h ->
+                        viewModel.onMapTap(coord, bounds, w, h)
+                    },
+                    onMarkerClick = viewModel::onMarkerClick,
+                    onSelectOverviewMode = viewModel::setOverviewMode,
+                    onToggleSubGrid500m = viewModel::setShowSubGrid500m,
+                    onSelectDayMode = viewModel::setDayMode,
+                    onToggleRedLightMode = viewModel::setRedLightMode,
+                    onToggleSatelliteMode = viewModel::setSatelliteMode,
+                    onVoiceInputClick = viewModel::startVoiceCapture,
+                    onVoiceHelpClick = viewModel::showVoiceInputHelp,
+                    onCompassHelpClick = viewModel::showCompassCalibrationHelp,
+                    onStartProtocolClick = {
+                        ensureBluetoothConnectPermissionOnce()
+                        viewModel.requestStartProtocol()
+                    },
+                    onManualObservationClick = viewModel::openManualObservation,
+                    onCenterMapClick = viewModel::centerOnLocationOrStation,
+                    onCancelGpsWaitClick = viewModel::cancelGpsWaitForProtocol,
+                    onUndoSimultaneousClick = viewModel::undoLastSimultaneousPoint,
+                    onCancelPickOrSimultaneousClick = viewModel::cancelActivePickOrSimultaneous,
+                    onToggleProtocolOverlayCollapsed = viewModel::toggleProtocolOverlayCollapsed,
+                    onQuickPickLittleOwl = viewModel::quickPickLittleOwl,
+                    onPlayOrResumeProtocol = viewModel::playOrResumeProtocol,
+                    onPauseProtocol = viewModel::pauseProtocol,
+                    onStopProtocolToPostListen = viewModel::stopPlaybackAndPostListen,
+                    onCancelReadyProtocol = viewModel::cancelReadyProtocol,
+                    onAddPostListenObservation = viewModel::startExtraProtocolObservation,
+                    onFinishStationEarly = viewModel::finishProtocolEarly,
+                    onAbortTawnyOwl = viewModel::abortForTawnyOwl,
+                    onSaveNullVisit = viewModel::saveNullStationVisit,
+                    onRegisterTawnyOwl = viewModel::startRegisterTawnyOwl,
+                    onRequestCloseProtocol = viewModel::requestCloseProtocol,
+                    onDismissDialog = viewModel::dismissDialog,
+                    onOpenObservationManager = viewModel::openObservationManager,
+                    onEditObservation = viewModel::openEditObservation,
+                    onRequestDeleteObservation = viewModel::requestDeleteObservation,
+                    onConfirmDeleteObservation = viewModel::confirmDeleteObservation,
+                    onSaveObservationFromEditor = viewModel::saveObservationFromEditor,
+                    onPickLocationForDraft = viewModel::requestPickLocationForDraft,
+                    onStartMultiSimultaneousPlacement = viewModel::startMultiSimultaneousPlacement,
+                    onConfirmSimultaneousPoint = viewModel::confirmSimultaneousPoint,
+                    onRepickSimultaneousPoint = viewModel::repickSimultaneousPoint,
+                    onConfirmNewStationStart = viewModel::confirmNewStationStart,
+                    onSelectRound = viewModel::selectRoundForPendingDialog,
+                    onConfirmDiscardProtocol = viewModel::confirmDiscardProtocol,
+                    onOpenObservationsTab = {
+                        startActivity(Intent(this@MainActivity, ObservationsActivity::class.java))
+                    },
+                    onOpenStartTab = {
+                        startActivity(Intent(this@MainActivity, StartActivity::class.java))
+                    },
+                    onOpenAdministration = {
+                        startActivity(Intent(this@MainActivity, AdministrationActivity::class.java))
+                    },
+                    onOpenSettings = {
+                        startActivity(Intent(this@MainActivity, SettingsActivity::class.java))
+                    },
+                )
+            }
         }
     }
 
@@ -117,23 +249,118 @@ class MainActivity : AppCompatActivity() {
         handleLaunchModeIntent(intent)
     }
 
-    private fun handleLaunchModeIntent(intent: Intent?) {
-        val launchMode = intent?.getStringExtra(EXTRA_LAUNCH_MODE) ?: return
-        intent.removeExtra(EXTRA_LAUNCH_MODE)
-        if (launchMode != LAUNCH_MODE_START_PROTOCOL && launchMode != LAUNCH_MODE_OVERVIEW) {
-            return
-        }
+    override fun onResume() {
+        super.onResume()
+        ProjectDataJsonStore.syncAsync(this)
+        viewModel.syncThemeModeFromHost(resolveComposeNightMode())
+        viewModel.startHardwareTracking()
+        NightVisionHelper.applyWindowNightDimming(
+            window = window,
+            redLightEnabled = viewModel.uiState.value.isRedLightMode,
+            includeRedScrim = false,
+        )
+    }
 
-        if (binding.bottomNav.selectedItemId != R.id.nav_map) {
-            binding.bottomNav.selectedItemId = R.id.nav_map
-        } else if (supportFragmentManager.findFragmentByTag(TAG_MAP)?.isHidden != false) {
-            showMapTab()
+    override fun onPause() {
+        NightVisionHelper.applyWindowNightDimming(window, redLightEnabled = false)
+        viewModel.stopHardwareTracking()
+        super.onPause()
+    }
+
+    override fun onDestroy() {
+        NightVisionHelper.applyWindowNightDimming(window, redLightEnabled = false)
+        window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        protocolControllerRef?.release()
+        protocolControllerRef = null
+        super.onDestroy()
+    }
+
+    override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
+        val isHardwareTriggerKey = when (keyCode) {
+            KeyEvent.KEYCODE_VOLUME_DOWN,
+            KeyEvent.KEYCODE_CAMERA,
+            KeyEvent.KEYCODE_HEADSETHOOK,
+            KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> true
+            KeyEvent.KEYCODE_ENTER -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                event?.device?.isExternal == true
+            } else {
+                event?.device != null && !event.device.isVirtual
+            }
+            else -> false
         }
-        supportFragmentManager.executePendingTransactions()
-        val mapFragment = supportFragmentManager.findFragmentByTag(TAG_MAP) as? MapFragment
-        when (launchMode) {
-            LAUNCH_MODE_START_PROTOCOL -> mapFragment?.requestStartProtocolFromStartScreen()
-            LAUNCH_MODE_OVERVIEW -> mapFragment?.applyLaunchMode(LAUNCH_MODE_OVERVIEW)
+        if (isHardwareTriggerKey && (event == null || event.repeatCount == 0)) {
+            if (viewModel.onHardwareButtonPressed()) {
+                return true
+            }
+        }
+        return super.onKeyDown(keyCode, event)
+    }
+
+    private fun handleLaunchModeIntent(intent: Intent?) {
+        val launchModeExtra = intent?.getStringExtra(EXTRA_LAUNCH_MODE)
+        intent?.removeExtra(EXTRA_LAUNCH_MODE)
+        val mode = when (launchModeExtra) {
+            LAUNCH_MODE_START_PROTOCOL -> {
+                ensureBluetoothConnectPermissionOnce()
+                FieldMapLaunchMode.START_PROTOCOL
+            }
+            LAUNCH_MODE_OVERVIEW -> FieldMapLaunchMode.OVERVIEW
+            else -> FieldMapLaunchMode.DEFAULT
+        }
+        viewModel.applyLaunchMode(mode)
+    }
+
+    private fun handleFieldMapEvent(event: FieldMapEvent) {
+        when (event) {
+            is FieldMapEvent.ShowMessage -> Toast.makeText(
+                this,
+                event.message,
+                if (event.isLong) Toast.LENGTH_LONG else Toast.LENGTH_SHORT,
+            ).show()
+
+            FieldMapEvent.RequestLocationPermission -> locationPermissionLauncher.launch(
+                arrayOf(
+                    Manifest.permission.ACCESS_FINE_LOCATION,
+                    Manifest.permission.ACCESS_COARSE_LOCATION,
+                ),
+            )
+
+            FieldMapEvent.RequestAudioPermission ->
+                audioPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+
+            is FieldMapEvent.RequestNotificationPermission -> {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                    ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) !=
+                    PackageManager.PERMISSION_GRANTED
+                ) {
+                    pendingNotificationProtocolStart = event.pendingStart
+                    notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                } else {
+                    viewModel.proceedWithProtocolLaunch(event.pendingStart)
+                }
+            }
+
+            is FieldMapEvent.OpenObservationManager -> startActivity(
+                ObservationManagerActivity.createObservationIntent(this, event.observationId),
+            )
+
+            is FieldMapEvent.KeepScreenOnChanged -> {
+                if (event.keepOn) {
+                    window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                } else {
+                    window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                }
+            }
+        }
+    }
+
+    private fun ensureBluetoothConnectPermissionOnce() {
+        if (requestedBluetoothConnectOnce || Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_CONNECT) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            requestedBluetoothConnectOnce = true
+            bluetoothPermissionLauncher.launch(Manifest.permission.BLUETOOTH_CONNECT)
         }
     }
 
@@ -146,27 +373,23 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun showMapTab() {
-        val fm = supportFragmentManager
-        val tx = fm.beginTransaction()
-        val mapFragment = fm.findFragmentByTag(TAG_MAP)
-        if (mapFragment == null) {
-            tx.add(R.id.fragment_container, MapFragment(), TAG_MAP)
-        } else {
-            tx.show(mapFragment)
+    private fun resolveComposeNightMode(): NightVisionMode =
+        when (NightVisionHelper.resolveActiveMode(this)) {
+            NightVisionHelper.MapThemeMode.DAY -> NightVisionMode.DAY
+            NightVisionHelper.MapThemeMode.DARK -> NightVisionMode.DARK
+            NightVisionHelper.MapThemeMode.RED_LIGHT -> NightVisionMode.RED_LIGHT
         }
-        tx.commit()
-    }
 
-    private fun syncUiForCurrentFragment() {
-        binding.bottomNav.visibility = View.VISIBLE
-        binding.bottomNav.selectedItemId = R.id.nav_map
-    }
+    private fun toHelperMode(mode: NightVisionMode): NightVisionHelper.MapThemeMode =
+        when (mode) {
+            NightVisionMode.DAY -> NightVisionHelper.MapThemeMode.DAY
+            NightVisionMode.DARK -> NightVisionHelper.MapThemeMode.DARK
+            NightVisionMode.RED_LIGHT -> NightVisionHelper.MapThemeMode.RED_LIGHT
+        }
 
     companion object {
         const val EXTRA_LAUNCH_MODE = "be.npmiddenkust.athena.LAUNCH_MODE"
         const val LAUNCH_MODE_START_PROTOCOL = "start_protocol"
         const val LAUNCH_MODE_OVERVIEW = "overview"
-        private const val TAG_MAP = "tab_map"
     }
 }
