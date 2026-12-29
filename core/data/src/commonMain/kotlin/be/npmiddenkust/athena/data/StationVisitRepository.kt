@@ -210,4 +210,56 @@ class StationVisitRepository(
             ObservationDataEvents.notifyChanged()
         }
     }
+
+    /**
+     * Werkt een bestaand [StationVisitEntity] atomair bij (incl. `survey_rounds` en `field_survey_visits`).
+     */
+    suspend fun updateStationVisit(visit: StationVisitEntity): StationVisitEntity {
+        require(visit.id.isNotBlank()) { "Standplaats-ID ontbreekt" }
+        require(visit.roundNumber in 1..3) { "Kies eerst een telronde (Ronde 1, 2 of 3)" }
+        val refMillis = visit.startedAtMillis.takeIf { it > 0L }
+            ?: visit.createdAtMillis.takeIf { it > 0L }
+            ?: Clock.System.now().toEpochMilliseconds()
+        val targetYear = visit.surveyYear.takeIf { it > 0 } ?: SurveyNightClock.surveyNightYear(refMillis)
+        val targetDate = visit.surveyDate.trim().ifBlank { SurveyNightClock.surveyNightDate(refMillis) }
+        visit.surveyYear = targetYear
+        visit.surveyDate = targetDate
+        surveyRoundRepository.ensureRound(targetYear, visit.roundNumber)
+
+        return database.runWriteTransaction {
+            val resolvedUtm = visit.utmCode.trim()
+            if (resolvedUtm.isNotBlank()) {
+                val fieldVisit = fieldVisitRepository.ensureFieldVisitInTransaction(
+                    dao = dao,
+                    year = targetYear,
+                    utmCode = resolvedUtm,
+                    surveyDate = targetDate,
+                    roundNumber = visit.roundNumber,
+                    stationLatitude = visit.latitude,
+                    stationLongitude = visit.longitude,
+                    startedAtMillis = refMillis
+                )
+                visit.visitId = fieldVisit.id
+            }
+            val updated = dao.updateStationVisit(visit)
+            check(updated == 1) { "Standplaatsbezoek bestaat niet meer (${visit.id})" }
+            visit
+        }.also {
+            ObservationDataEvents.notifyChanged()
+        }
+    }
+
+    /**
+     * Verwijdert een [StationVisitEntity] veilig en meldt de wijziging via [ObservationDataEvents].
+     */
+    suspend fun deleteStationVisit(stationVisitId: String): Boolean {
+        if (stationVisitId.isBlank()) return false
+        return database.runWriteTransaction {
+            dao.deleteStationVisit(stationVisitId) > 0
+        }.also { deleted ->
+            if (deleted) {
+                ObservationDataEvents.notifyChanged()
+            }
+        }
+    }
 }
