@@ -40,6 +40,7 @@ kotlin {
             implementation(libs.androidx.datastore.preferences.core)
         }
         androidMain.dependencies {
+            implementation(libs.androidx.core.ktx)
             implementation(libs.kotlinx.coroutines.android)
             implementation(libs.ktor.client.okhttp)
             implementation(libs.androidx.datastore.preferences)

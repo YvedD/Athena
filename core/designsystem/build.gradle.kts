@@ -27,12 +27,17 @@ kotlin {
 
     sourceSets {
         commonMain.dependencies {
+            api(project(":core:domain"))
             api(libs.compose.runtime)
             api(libs.compose.foundation)
             api(libs.compose.material3)
             api(libs.compose.ui)
             api(libs.compose.components.resources)
             implementation(libs.compose.ui.tooling.preview)
+        }
+        androidMain.dependencies {
+            implementation(libs.androidx.core.ktx)
+            implementation("org.osmdroid:osmdroid-android:6.1.20")
         }
     }
 }
