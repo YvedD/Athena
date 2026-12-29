@@ -44,6 +44,7 @@ data class FieldMapUiState(
     val fieldMapCenter: GeoCoordinate = DEFAULT_FIELD_MAP_CENTER,
     val currentLocation: DeviceLocationSnapshot? = null,
     val currentHeadingDegrees: Float = 0f,
+    val isMapRotationFrozen: Boolean = false,
     val utmGrid: UtmGridRenderData? = null,
     val currentDisplayedUtmCode: String = "",
     val currentDisplayedQuadrant: String = "",
@@ -95,7 +96,11 @@ data class FieldMapUiState(
         }
 
     val mapOrientationDegrees: Float
-        get() = if (isOverviewMode) 0f else ((360f - currentHeadingDegrees) % 360f + 360f) % 360f
+        get() = when {
+            isOverviewMode -> 0f
+            isMapRotationFrozen -> camera.orientationDegrees
+            else -> ((360f - currentHeadingDegrees) % 360f + 360f) % 360f
+        }
 
     val showProtocolCard: Boolean
         get() = protocol.phase != ProtocolPhase.IDLE
@@ -145,7 +150,7 @@ data class FieldMapUiState(
         get() = protocol.phase.isPrePostListenActive
 
     val showCancelReadyButton: Boolean
-        get() = protocol.phase == ProtocolPhase.READY
+        get() = protocol.phase.isActive
 
     val showTawnyOwlAbortButton: Boolean
         get() = protocol.phase.isActive
@@ -188,8 +193,7 @@ data class FieldMapUiState(
 
     val protocolPhaseTitle: String
         get() = when (protocol.phase) {
-            ProtocolPhase.READY -> "Klaar om af te spelen"
-            ProtocolPhase.PLAYBACK -> "Geluid speelt af"
+            ProtocolPhase.READY, ProtocolPhase.PLAYBACK -> "Protocolgeluid"
             ProtocolPhase.PAUSED -> "Gepauzeerd"
             ProtocolPhase.POST_LISTEN -> "Naluisteren (5 min)"
             ProtocolPhase.COMPLETED -> "Protocol afgerond"
@@ -200,12 +204,7 @@ data class FieldMapUiState(
 
     val protocolPhaseDetail: String
         get() = when (protocol.phase) {
-            ProtocolPhase.READY ->
-                "Tik op ▶ Start om het protocolgeluid te starten, of tik op +1 als er al een Steenuil roept."
-            ProtocolPhase.PLAYBACK ->
-                "Protocolgeluid actief. Tik op ⏸ Pauze, ■ Stop (5 min naluisteren) of direct op +1 bij reactie."
-            ProtocolPhase.PAUSED ->
-                "Geluid gepauzeerd. Tik op ▶ Hervat om verder te gaan waar je gebleven was."
+            ProtocolPhase.READY, ProtocolPhase.PLAYBACK, ProtocolPhase.PAUSED -> ""
             ProtocolPhase.POST_LISTEN ->
                 "Luister nog 5 minuten na en registreer eventuele extra of simultane exemplaren."
             ProtocolPhase.COMPLETED ->

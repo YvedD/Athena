@@ -263,7 +263,7 @@ class StartActivity : AppCompatActivity() {
         updateCheckJob = lifecycleScope.launch {
             try {
                 val result = withContext(Dispatchers.IO) {
-                    val checkResult = AppUpdateManager.checkForUpdate(appContext, force = showUpToDate)
+                    val checkResult = AppUpdateManager.checkForUpdate(appContext, force = true)
                     if (checkResult is UpdateCheckResult.UpToDate) {
                         AppUpdateManager.cleanupDownloadedApk(appContext)
                     }

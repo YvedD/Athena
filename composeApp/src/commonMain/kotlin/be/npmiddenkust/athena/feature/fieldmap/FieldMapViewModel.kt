@@ -243,7 +243,6 @@ class FieldMapViewModel(
                 )
             }
         } else {
-            startHardwareTracking()
             val completed = FieldMapSpatialHelper.computeCompletedQuadrants(
                 cur.stationVisits,
                 cur.observations,
@@ -257,13 +256,40 @@ class FieldMapViewModel(
                     camera = MapCameraSpec(
                         center = s.fieldMapCenter,
                         zoom = 14.0,
-                        orientationDegrees = ((360f - s.currentHeadingDegrees) % 360f + 360f) % 360f,
+                        orientationDegrees = if (s.isMapRotationFrozen) {
+                            s.camera.orientationDegrees
+                        } else {
+                            ((360f - s.currentHeadingDegrees) % 360f + 360f) % 360f
+                        },
                         requestId = ++cameraRequestCounter,
                         animate = false,
                     ),
                 )
             }
+            startHardwareTracking()
         }
+    }
+
+    fun toggleMapRotationFrozen() {
+        val nextFrozen = !_uiState.value.isMapRotationFrozen
+        _uiState.update { s ->
+            val nextOrientation = when {
+                s.isOverviewMode -> 0f
+                nextFrozen -> s.camera.orientationDegrees
+                else -> ((360f - s.currentHeadingDegrees) % 360f + 360f) % 360f
+            }
+            s.copy(
+                isMapRotationFrozen = nextFrozen,
+                camera = s.camera.copy(orientationDegrees = nextOrientation),
+            )
+        }
+        emitMessage(
+            if (nextFrozen) {
+                "Kaartrotatie bevroren (draait niet meer mee met kompas)"
+            } else {
+                "Kaartrotatie vrijgegeven (draait weer mee met kompas)"
+            },
+        )
     }
 
     fun centerOnLocationOrStation() {
@@ -523,11 +549,11 @@ class FieldMapViewModel(
 
     fun cancelReadyProtocol() {
         val protocol = _uiState.value.protocol
-        if (protocol.phase != ProtocolPhase.READY) return
+        if (!protocol.phase.isActive) return
         if (protocol.stationVisitId.isNotBlank() && protocolCoordinator.protocolSessionObservationCount == 0) {
             viewModelScope.launch { runCatching { protocolCoordinator.deleteStationVisitIfEmpty(protocol.stationVisitId) } }
         }
-        _uiState.update { it.copy(activeOwlPickRequest = null) }
+        _uiState.update { it.copy(activeOwlPickRequest = null, dialogState = FieldMapDialogState.None) }
         protocolCoordinator.cancelProtocol()
     }
 
@@ -989,7 +1015,11 @@ class FieldMapViewModel(
         viewModelScope.launch {
             locationAndCompassProvider.headingDegrees.collect { heading ->
                 _uiState.update { s ->
-                    val orientation = if (s.isOverviewMode) 0f else ((360f - heading) % 360f + 360f) % 360f
+                    val orientation = when {
+                        s.isOverviewMode -> 0f
+                        s.isMapRotationFrozen -> s.camera.orientationDegrees
+                        else -> ((360f - heading) % 360f + 360f) % 360f
+                    }
                     s.copy(currentHeadingDegrees = heading, camera = s.camera.copy(orientationDegrees = orientation))
                 }
             }

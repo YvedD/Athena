@@ -73,7 +73,7 @@ import org.jetbrains.compose.resources.painterResource
  *   6. "Administratie & Export" / "Administratie & Totaalkaart" (`GlassSecondaryButton`)
  *   7. "App afsluiten" (`GlassOutlinedButton`)
  * - Top-actie-iconen (56dp glazen knoppen):
- *   - Links: Welkom-info (`ic_welcome_info`), Wat is nieuw (`ic_whats_new` + ongelezen `!`-badge), Protocol-PDF (`ic_protocol_pdf`)
+ *   - Links: Welkom-info (`ic_welcome_info`), Wat is nieuw (`ic_whats_new` + ongelezen `!`-badge)
  *   - Rechts: Instellingen (`ic_settings`)
  * - Zwevende dialogen: `WelcomeGuideDialog`, `WhatsNewDialog`, update-bevestigingsdialoog (`GlassConfirmDialog`) en voortgangsdialoog (`GlassProgressDialog`).
  */
@@ -254,7 +254,7 @@ fun StartScreen(
                 }
             }
 
-            // Top-actie-iconen: links (Welkom-info, Wat is nieuw + badge, Protocol-PDF) & rechts (Instellingen)
+            // Top-actie-iconen: links (Welkom-info, Wat is nieuw + badge) & rechts (Instellingen)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -291,13 +291,6 @@ fun StartScreen(
                             )
                         }
                     }
-
-                    StartTopActionFab(
-                        icon = GlassIcons.ProtocolPdf,
-                        contentDescription = StartStrings.PROTOCOL_PDF_BUTTON_DESC,
-                        enabled = !uiState.isClosingApp,
-                        onClick = onOpenProtocolPdfClick,
-                    )
                 }
 
                 StartTopActionFab(

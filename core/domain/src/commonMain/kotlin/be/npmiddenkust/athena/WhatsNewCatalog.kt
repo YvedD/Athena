@@ -33,6 +33,33 @@ data class WhatsNewRelease(
 object WhatsNewCatalog {
     val releases: List<WhatsNewRelease> = listOf(
         WhatsNewRelease(
+            id = 12,
+            versionLabel = "v2.0.0 — Compact protocolscherm & kaartrotatie bevriezen",
+            dateLabel = "December 2026",
+            intro = "Het protocolpaneel bovenaan de veldkaart is veel compacter en rustiger geworden, zodat je meer kaart ziet in het veld. Daarnaast kan je het meedraaien van de kaart met het kompas voortaan met één tik bevriezen of weer vrijgeven.",
+            highlightsHeader = "Nieuw & verbeterd tijdens het veldwerk",
+            highlights = listOf(
+                WhatsNewItem(
+                    title = "Compacter protocolpaneel zonder overbodige teksten",
+                    description = "De chronometer en de knoppen Start, Pauze en Stop staan nu netjes naast elkaar op één rij (elk een kwart van de breedte). Daaronder staan Stop Protocol en Bosuil gehoord samen op één lijn, gevolgd door Dagweergave en Nachtweergave. Overbodige hulpteksten zijn weggehaald, en bovenaan rechts heb je alle snelknoppen (spraakuitleg, microfoon, Steenuil + en inklappen) direct bij de hand. Ingeklapt blijft er enkel een smalle kopbalk over.",
+                    example = "Voorbeeld: tijdens een telling zie je de afteltimer en Start/Pauze/Stop direct op één compacte rij, en met één tik op het pijltje klap je het paneel nog verder in voor maximaal zicht op de kaart.",
+                    badge = WhatsNewBadge.IMPROVED
+                ),
+                WhatsNewItem(
+                    title = "Stop Protocol altijd direct bereikbaar",
+                    description = "De knop Stop Protocol staat nu gedurende de hele telling op een vaste plek links naast Bosuil gehoord. Zo kan je een lopend protocol op elk moment netjes stoppen en sluiten wanneer dat nodig is.",
+                    example = "Voorbeeld: merk je na het starten dat je toch even moet verplaatsen, dan tik je links op \"Stop Protocol\" om de telling meteen af te breken.",
+                    badge = WhatsNewBadge.IMPROVED
+                ),
+                WhatsNewItem(
+                    title = "Kaartrotatie bevriezen met één tik",
+                    description = "Onderaan rechts op de veldkaart staat nu een duidelijk kompasbord (rode cirkel met witte achtergrond en kompasnaald). Tik erop om de kaart te bevriezen zodat hij niet langer meedraait met je kompasrichting — er verschijnt dan een schuine rode streep door het bord. Tik nog een keer om het meedraaien met het kompas weer in te schakelen.",
+                    example = "Voorbeeld: wil je op een rustige kaart een roepende steenuil precies aanprikken terwijl je rondkijkt? Tik op het kompasbord rechtsonder om de kaart stil te zetten, prik je waarneming aan en tik opnieuw om weer mee te draaien.",
+                    badge = WhatsNewBadge.NEW
+                )
+            )
+        ),
+        WhatsNewRelease(
             id = 11,
             versionLabel = "v1.3.0 — Harde RESET in Administratie",
             dateLabel = "December 2026",

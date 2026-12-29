@@ -29,7 +29,10 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.isSpecified
+import androidx.compose.ui.unit.sp
 
 /**
  * Interne basis voor alle Glassmorph knoppen met gegarandeerde minimale tikhoogte (≥ 44dp),
@@ -49,6 +52,7 @@ private fun GlassButtonBase(
     minHeight: Dp = GlassDimensions.PreferredButtonHeight,
     cornerRadius: Dp = GlassRadii.Button,
     contentPadding: PaddingValues = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+    textFontSize: TextUnit = TextUnit.Unspecified,
     leadingIcon: (@Composable () -> Unit)? = null,
     trailingIcon: (@Composable () -> Unit)? = null,
 ) {
@@ -56,6 +60,15 @@ private fun GlassButtonBase(
         GlassDimensions.MinTouchTarget
     } else {
         minHeight
+    }
+    val resolvedTextStyle = if (textFontSize.isSpecified) {
+        val safeFontSize = if (textFontSize.value < 11f) 11.sp else textFontSize
+        MaterialTheme.typography.labelLarge.copy(
+            fontWeight = FontWeight.Bold,
+            fontSize = safeFontSize,
+        )
+    } else {
+        MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
     }
     val shape = RoundedCornerShape(cornerRadius)
     val interactionSource = remember { MutableInteractionSource() }
@@ -93,7 +106,7 @@ private fun GlassButtonBase(
                 Text(
                     text = text,
                     color = contentColor,
-                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                    style = resolvedTextStyle,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -117,7 +130,9 @@ fun GlassPrimaryButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     minHeight: Dp = GlassDimensions.PreferredButtonHeight,
+    cornerRadius: Dp = GlassRadii.Button,
     contentPadding: PaddingValues = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+    textFontSize: TextUnit = TextUnit.Unspecified,
     leadingIcon: (@Composable () -> Unit)? = null,
     trailingIcon: (@Composable () -> Unit)? = null,
 ) {
@@ -133,7 +148,9 @@ fun GlassPrimaryButton(
         modifier = modifier,
         enabled = enabled,
         minHeight = minHeight,
+        cornerRadius = cornerRadius,
         contentPadding = contentPadding,
+        textFontSize = textFontSize,
         leadingIcon = leadingIcon,
         trailingIcon = trailingIcon,
     )
@@ -150,7 +167,9 @@ fun GlassSecondaryButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     minHeight: Dp = GlassDimensions.PreferredButtonHeight,
+    cornerRadius: Dp = GlassRadii.Button,
     contentPadding: PaddingValues = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+    textFontSize: TextUnit = TextUnit.Unspecified,
     leadingIcon: (@Composable () -> Unit)? = null,
     trailingIcon: (@Composable () -> Unit)? = null,
 ) {
@@ -166,7 +185,9 @@ fun GlassSecondaryButton(
         modifier = modifier,
         enabled = enabled,
         minHeight = minHeight,
+        cornerRadius = cornerRadius,
         contentPadding = contentPadding,
+        textFontSize = textFontSize,
         leadingIcon = leadingIcon,
         trailingIcon = trailingIcon,
     )
@@ -185,7 +206,9 @@ fun GlassOutlinedButton(
     enabled: Boolean = true,
     selected: Boolean = false,
     minHeight: Dp = GlassDimensions.PreferredButtonHeight,
+    cornerRadius: Dp = GlassRadii.Button,
     contentPadding: PaddingValues = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+    textFontSize: TextUnit = TextUnit.Unspecified,
     leadingIcon: (@Composable () -> Unit)? = null,
     trailingIcon: (@Composable () -> Unit)? = null,
 ) {
@@ -203,7 +226,9 @@ fun GlassOutlinedButton(
         modifier = modifier,
         enabled = enabled,
         minHeight = minHeight,
+        cornerRadius = cornerRadius,
         contentPadding = contentPadding,
+        textFontSize = textFontSize,
         leadingIcon = leadingIcon,
         trailingIcon = trailingIcon,
     )
@@ -220,7 +245,9 @@ fun GlassPauseButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     minHeight: Dp = GlassDimensions.PreferredButtonHeight,
+    cornerRadius: Dp = GlassRadii.Button,
     contentPadding: PaddingValues = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+    textFontSize: TextUnit = TextUnit.Unspecified,
     leadingIcon: (@Composable () -> Unit)? = null,
     trailingIcon: (@Composable () -> Unit)? = null,
 ) {
@@ -236,7 +263,9 @@ fun GlassPauseButton(
         modifier = modifier,
         enabled = enabled,
         minHeight = minHeight,
+        cornerRadius = cornerRadius,
         contentPadding = contentPadding,
+        textFontSize = textFontSize,
         leadingIcon = leadingIcon,
         trailingIcon = trailingIcon,
     )
@@ -253,7 +282,9 @@ fun GlassEmergencyButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     minHeight: Dp = GlassDimensions.PreferredButtonHeight,
+    cornerRadius: Dp = GlassRadii.Button,
     contentPadding: PaddingValues = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+    textFontSize: TextUnit = TextUnit.Unspecified,
     leadingIcon: (@Composable () -> Unit)? = null,
     trailingIcon: (@Composable () -> Unit)? = null,
 ) {
@@ -269,7 +300,9 @@ fun GlassEmergencyButton(
         modifier = modifier,
         enabled = enabled,
         minHeight = minHeight,
+        cornerRadius = cornerRadius,
         contentPadding = contentPadding,
+        textFontSize = textFontSize,
         leadingIcon = leadingIcon,
         trailingIcon = trailingIcon,
     )

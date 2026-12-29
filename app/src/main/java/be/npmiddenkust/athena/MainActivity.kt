@@ -211,6 +211,7 @@ class MainActivity : AppCompatActivity() {
                     },
                     onManualObservationClick = viewModel::openManualObservation,
                     onCenterMapClick = viewModel::centerOnLocationOrStation,
+                    onToggleMapRotationFreeze = viewModel::toggleMapRotationFrozen,
                     onCancelGpsWaitClick = viewModel::cancelGpsWaitForProtocol,
                     onUndoSimultaneousClick = viewModel::undoLastSimultaneousPoint,
                     onCancelPickOrSimultaneousClick = viewModel::cancelActivePickOrSimultaneous,
