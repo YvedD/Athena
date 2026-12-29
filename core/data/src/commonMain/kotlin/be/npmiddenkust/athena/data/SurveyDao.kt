@@ -153,4 +153,22 @@ interface SurveyDao {
 
     @Query("SELECT * FROM observations WHERE simultaneousGroupId = :groupId ORDER BY createdAtMillis")
     suspend fun getObservationsInSimultaneousGroup(groupId: String): List<ObservationEntity>
+
+    @Query("DELETE FROM simultaneous_links")
+    suspend fun deleteAllSimultaneousLinks()
+
+    @Query("DELETE FROM observations")
+    suspend fun deleteAllObservations()
+
+    @Query("DELETE FROM station_visits")
+    suspend fun deleteAllStationVisits()
+
+    @Query("DELETE FROM survey_stations")
+    suspend fun deleteAllSurveyStations()
+
+    @Query("DELETE FROM field_survey_visits")
+    suspend fun deleteAllFieldSurveyVisits()
+
+    @Query("DELETE FROM survey_rounds")
+    suspend fun deleteAllSurveyRounds()
 }

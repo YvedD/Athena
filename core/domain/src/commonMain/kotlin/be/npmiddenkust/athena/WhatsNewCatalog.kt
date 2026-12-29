@@ -33,6 +33,36 @@ data class WhatsNewRelease(
 object WhatsNewCatalog {
     val releases: List<WhatsNewRelease> = listOf(
         WhatsNewRelease(
+            id = 11,
+            versionLabel = "v1.3.0 — Harde RESET in Administratie",
+            dateLabel = "December 2026",
+            intro = "Heb je Athena eerst uitgebreid getest voor je aan het echte telwerk begint? Onderaan het scherm Administratie vind je nu een veilige Harde RESET-knop om alle testgegevens en oude bestanden in één keer op te ruimen.",
+            highlightsHeader = "Nieuw in Administratie",
+            highlights = listOf(
+                WhatsNewItem(
+                    title = "Harde RESET met drietrapsbevestiging",
+                    description = "Onderaan Administratie kan je met één duidelijke functie alle testwaarnemingen, standplaatsen, telrondes en oude bestanden uit de submappen verwijderen, ontbrekende submappen automatisch laten herstellen en de app schoon heropstarten. Je persoonsgegevens, thuislocatie, gegeven permissies, offline kaarten en app-updategegevens blijven daarbij netjes bewaard. Voor maximale veiligheid werkt de reset nooit tijdens een actieve telling en doorloop je eerst drie duidelijke bevestigingsstappen.",
+                    example = "Voorbeeld: na een oefenavond thuis open je Administratie, scrol je naar onderen en gebruik je \"Harde RESET uitvoeren\" — na drie bevestigingen herstart Athena helemaal schoon, klaar voor het echte veldwerk.",
+                    badge = WhatsNewBadge.NEW
+                )
+            )
+        ),
+        WhatsNewRelease(
+            id = 10,
+            versionLabel = "v1.3.0 — Snelkeuze-knop op de veldwerkkaart",
+            dateLabel = "December 2026",
+            intro = "Tijdens een actieve luistertelling kan je nu met één enkele tik meteen een waargenomen steenuil op de veldwerkkaart prikken, zonder eerst apart te hoeven pauzeren.",
+            highlightsHeader = "Nieuw tijdens het veldwerk",
+            highlights = listOf(
+                WhatsNewItem(
+                    title = "Nieuwe snelkeuze-knop (+1) bovenaan het telpaneel",
+                    description = "Bovenaan het protocolpaneel staat voortaan altijd een handige snelkeuze-knop met het Athena-icoon en een '+'-teken. Zodra je een steenuil hoort of ziet, tik je op deze knop: het afspelen van de geluidsopname pauzeert onmiddellijk, het paneel klapt automatisch in zodat je maximaal zicht hebt op de veldwerkkaart, en je kan meteen de plek van het exemplaar op de kaart aanprikken.",
+                    example = "Voorbeeld: tijdens het afspelen reageert er een steenuil in een boomrij — tik op de '+'-knop bovenaan, de opname pauzeert direct en je prikt het exemplaar meteen op de juiste plek op de kaart.",
+                    badge = WhatsNewBadge.NEW
+                )
+            )
+        ),
+        WhatsNewRelease(
             id = 9,
             versionLabel = "v1.3.0 — UTM-hokken & Thuis kiezen op kaart",
             dateLabel = "December 2026",

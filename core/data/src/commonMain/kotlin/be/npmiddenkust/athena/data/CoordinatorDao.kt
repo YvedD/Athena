@@ -73,4 +73,16 @@ interface CoordinatorDao {
 
     @Query("DELETE FROM coordinator_simultaneous_links WHERE observerKey = :observerKey AND simultaneousGroupId = :groupId")
     suspend fun deleteSimultaneousLinksForObserverGroup(observerKey: String, groupId: String)
+
+    @Query("DELETE FROM coordinator_simultaneous_links")
+    suspend fun deleteAllSimultaneousLinks()
+
+    @Query("DELETE FROM coordinator_observations")
+    suspend fun deleteAllObservations()
+
+    @Query("DELETE FROM coordinator_station_visits")
+    suspend fun deleteAllStationVisits()
+
+    @Query("DELETE FROM coordinator_submissions")
+    suspend fun deleteAllSubmissions()
 }

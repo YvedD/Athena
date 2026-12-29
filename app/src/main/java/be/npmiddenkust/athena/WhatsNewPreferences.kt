@@ -45,4 +45,8 @@ object WhatsNewPreferences {
             repo.setLatestDismissed(dismissed, releaseId)
         }
     }
+
+    suspend fun reset(context: Context) {
+        repository(context).reset()
+    }
 }

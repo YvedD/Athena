@@ -79,6 +79,16 @@ class WhatsNewRepository(
         }
     }
 
+    suspend fun reset() {
+        withContext(Dispatchers.IO) {
+            dataStore.edit { editable ->
+                editable.remove(KEY_LAST_DISMISSED_ID)
+                editable.remove(KEY_LAST_SEEN_ID)
+                editable.remove(KEY_LEGACY_HIDE_WELCOME)
+            }
+        }
+    }
+
     suspend fun flush() {
         withContext(Dispatchers.IO) {
             dataStore.updateData { it }

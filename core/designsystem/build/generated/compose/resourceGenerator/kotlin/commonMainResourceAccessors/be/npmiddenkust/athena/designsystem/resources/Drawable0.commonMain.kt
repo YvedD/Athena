@@ -47,10 +47,24 @@ public val Res.drawable.ic_menu_directions: DrawableResource by lazy {
       ))
     }
 
+@delegate:ResourceContentHash(-341_927_816)
+public val Res.drawable.ic_mic_voice: DrawableResource by lazy {
+      DrawableResource("drawable:ic_mic_voice", setOf(
+        ResourceItem(setOf(), "${MD}drawable/ic_mic_voice.xml", -1, -1),
+      ))
+    }
+
 @delegate:ResourceContentHash(-1_770_410_843)
 public val Res.drawable.ic_protocol_pdf: DrawableResource by lazy {
       DrawableResource("drawable:ic_protocol_pdf", setOf(
         ResourceItem(setOf(), "${MD}drawable/ic_protocol_pdf.xml", -1, -1),
+      ))
+    }
+
+@delegate:ResourceContentHash(-11_204_649)
+public val Res.drawable.ic_radioactive_warning: DrawableResource by lazy {
+      DrawableResource("drawable:ic_radioactive_warning", setOf(
+        ResourceItem(setOf(), "${MD}drawable/ic_radioactive_warning.xml", -1, -1),
       ))
     }
 
@@ -117,7 +131,9 @@ internal fun _collectCommonMainDrawable0Resources(map: MutableMap<String, Drawab
   map.put("ic_dropdown_arrow", Res.drawable.ic_dropdown_arrow)
   map.put("ic_home", Res.drawable.ic_home)
   map.put("ic_menu_directions", Res.drawable.ic_menu_directions)
+  map.put("ic_mic_voice", Res.drawable.ic_mic_voice)
   map.put("ic_protocol_pdf", Res.drawable.ic_protocol_pdf)
+  map.put("ic_radioactive_warning", Res.drawable.ic_radioactive_warning)
   map.put("ic_round_status_missing", Res.drawable.ic_round_status_missing)
   map.put("ic_round_status_ok", Res.drawable.ic_round_status_ok)
   map.put("ic_settings", Res.drawable.ic_settings)
