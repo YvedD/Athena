@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="36dp"
+    android:height="36dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Buitenring -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M12,2A10,10 0 1,0 12,22A10,10 0 1,0 12,2Z"
+        android:strokeWidth="1.6"
+        android:strokeColor="#FFFFA726" />
+    <!-- Middelpunt -->
+    <path
+        android:fillColor="#FFFFA726"
+        android:pathData="M12,10.2A1.8,1.8 0 1,0 12,13.8A1.8,1.8 0 1,0 12,10.2Z" />
+    <!-- Blad 1 (linksboven) -->
+    <path
+        android:fillColor="#FFFFA726"
+        android:pathData="M10.6,9.6L7.6,4.5C5.6,5.7 4.2,7.9 4.2,10.4L10.0,10.4C10.1,10.1 10.3,9.8 10.6,9.6Z" />
+    <!-- Blad 2 (rechtsboven) -->
+    <path
+        android:fillColor="#FFFFA726"
+        android:pathData="M13.4,9.6C13.7,9.8 13.9,10.1 14.0,10.4L19.8,10.4C19.8,7.9 18.4,5.7 16.4,4.5L13.4,9.6Z" />
+    <!-- Blad 3 (onderaan) -->
+    <path
+        android:fillColor="#FFFFA726"
+        android:pathData="M12,14.2C11.6,14.2 11.3,14.1 11.0,13.9L8.1,18.9C9.2,19.6 10.6,20.0 12,20.0C13.4,20.0 14.8,19.6 15.9,18.9L13.0,13.9C12.7,14.1 12.4,14.2 12,14.2Z" />
+</vector>

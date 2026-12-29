@@ -1,0 +1,5 @@
+be.npmiddenkust.athena.core.designsystem-androidMain-0 C:\Users\ydsds\AndroidStudioProjects\Athena\core\designsystem\build\generated\updated_navigation_xml\androidMain\res
+be.npmiddenkust.athena.core.designsystem-packageAndroidMainResources-1 C:\Users\ydsds\AndroidStudioProjects\Athena\core\designsystem\build\intermediates\incremental\androidMain\packageAndroidMainResources\merged.dir
+be.npmiddenkust.athena.core.designsystem-packageAndroidMainResources-2 C:\Users\ydsds\AndroidStudioProjects\Athena\core\designsystem\build\intermediates\incremental\androidMain\packageAndroidMainResources\stripped.dir
+be.npmiddenkust.athena.core.designsystem-packageAndroidMainResources-3 C:\Users\ydsds\AndroidStudioProjects\Athena\core\designsystem\build\intermediates\packaged_res\androidMain\packageAndroidMainResources\res
+gradleHome-0 C:\Users\ydsds\.gradle

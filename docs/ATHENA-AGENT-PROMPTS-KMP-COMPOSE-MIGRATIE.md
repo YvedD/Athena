@@ -73,9 +73,10 @@ Athena/
 | [ ] | **Stap 1.5** | Grote data-/export-/importstores opsplitsen en verhuizen naar `:core:data` / `:core:domain` | **Gemini Neon – Medium** |
 | [ ] | **Stap 2.1** | Volledig Glassmorph Design System in Compose Multiplatform (`:core:designsystem`) + `composeResources`-basis | **Gemini Neon – High** |
 | [ ] | **Stap 3.1** | Eerste schermen naar Compose: `Splash`, `Start`, `WelcomeGuide` & `WhatsNew` | **Gemini Carbon – Low** |
-| [ ] | **Stap 3.2** | `Settings` (+ profiel/thuis-dialogen) & `Observations`-lijst naar Compose | **Gemini Carbon – Medium** |
-| [ ] | **Stap 3.3** | God-bestand `ObservationManagerActivity` (1.963 r.) + `ObservationEditorDialog` (997 r.) opsplitsen & naar Compose | **Gemini Neon – Medium** |
-| [ ] | **Stap 3.4** | God-bestand `AdministrationActivity` (1.836 r.) + coördinator-dialogen opsplitsen & naar Compose | **Gemini Neon – Medium** |
+| [x] | **Stap 3.2** | `Settings` (+ profiel/thuis-dialogen) & `Observations`-lijst naar Compose | **Gemini Carbon – Medium** |
+| [ ] | **Stap 3.2b** | **Master-sync (commit `e5e0645`):** `WhatsNewCatalog` (id 10 & 11), `WhatsNewPreferences.reset()`, `HardResetController` (`:core:data`) & nieuwe vector-iconen (`ic_radioactive_warning`, `ic_mic_voice`) | **Gemini Carbon – Low** |
+| [ ] | **Stap 3.3** | God-bestand `ObservationManagerActivity` (1.963 r.) + `ObservationEditorDialog` (997 r., incl. handmatig YR.no-weer & 4s wachtlogica) opsplitsen & naar Compose | **Gemini Neon – Medium** |
+| [ ] | **Stap 3.4** | God-bestand `AdministrationActivity` (1.836 r.) + coördinator-dialogen + **Harde RESET (3-trapsbevestiging)** opsplitsen & naar Compose | **Gemini Neon – Medium** |
 | [ ] | **Stap 4.1** | Gedeelde KMP kaart-abstractie (`AthenaMapSurface`, `UtmGridCalculator`) + OSMDroid Android-adapter + hardware-interfaces | **Gemini Neon – High** |
 | [ ] | **Stap 4.2** | 4 kleinere kaartschermen naar Compose: `HomeLocationPicker`, `UtmBlockPicker`, `AssignedRoute` & `Navigation` | **Gemini Carbon – Medium** |
 | [ ] | **Stap 4.3** | God-bestand `LocationRepositionMapActivity` (2.696 r.) opsplitsen & naar Compose | **Gemini Neon – High** |
@@ -497,6 +498,55 @@ STRIKTE BOUW-, TEST- & CREDITREGELS:
 - Eindig je antwoord met exact deze herinnering voor mij:
   "Laatste acties voor jou: 1) test Instellingen & Waarnemingenlijst op je toestel, 2) voer zelf `git commit` & `git push` uit, 3) vraag je credits op via `/usage`, 4) open een nieuwe chat — **Voor stap 3.3: zet het model op Gemini Neon - Medium**."
 ```
+## TOT HIER AFGEWERKT - einde reguliere credits !! In de week van 01-02-2027 verder doen !!
+---
+
+## Stap 3.2b — Master-sync (`e5e0645`): `WhatsNew` (id 10 & 11), `HardResetController` & nieuwe iconen
+**Aanbevolen model:** `Gemini Carbon - Low`
+
+*(Kleine inhaalstap om de nieuwe functionaliteiten uit `master`-commit `e5e0645` door te voeren in de reeds afgeronde modules `:core:domain`, `:core:data` en `:core:designsystem`, vóór we verdergaan met Stap 3.3.)*
+
+```text
+TAAK — STAP 3.2b (Master-sync `e5e0645` in `:core:domain`, `:core:data` & `:core:designsystem`)
+
+DOEL:
+Breng de al gemigreerde KMP-kernmodules (`:core:domain`, `:core:data`, `:core:designsystem`) 100% in lijn met de nieuwe functionaliteit uit `master` (commit `e5e0645`), zonder de UI van Stap 3.3–4.6 al te bouwen (die volgt in de respectievelijke stappen).
+
+REFERENTIE OP `master` (raadpleeg via `git show e5e0645:<pad>` indien nodig, zonder git-status te wijzigen):
+- `app/src/main/java/be/npmiddenkust/athena/AthenaHardResetManager.kt`
+- `app/src/main/java/be/npmiddenkust/athena/WhatsNewCatalog.kt` (releases `id = 10` en `id = 11`)
+- `app/src/main/java/be/npmiddenkust/athena/WhatsNewPreferences.kt` (`reset(...)`)
+- `app/src/main/res/drawable/ic_radioactive_warning.xml`
+- `app/src/main/res/drawable/ic_mic_voice.xml`
+
+BESTANDEN OM BIJ TE WERKEN / AAN TE MAKEN:
+1. `core/domain/.../WhatsNewCatalog.kt`:
+   - Voeg bovenaan `releases` de twee nieuwe edities uit `master` toe:
+     - `id = 11`: *"v1.3.0 — Harde RESET in Administratie"*
+     - `id = 10`: *"v1.3.0 — Snelkeuze-knop op de veldwerkkaart"*
+   - Behoud alle oudere edities (`id = 1..9`) volledig intact.
+2. `core/data/.../` (preferences/DataStore voor "Wat is nieuw?"):
+   - Voeg `suspend fun reset()` toe die `lastDismissedId`, `lastSeenId` en eventuele legacy welcome-flag wist zodat "Wat is nieuw?" bij de volgende start opnieuw verschijnt.
+3. `core/data/src/commonMain/.../platform/HardResetController.kt` + `androidMain` implementatie (`AndroidHardResetController.kt`):
+   - Interface met `fun isProtocolActive(): Boolean`, `suspend fun performHardReset(): Boolean` en `fun restartApp()`.
+   - Android-implementatie (1-op-1 gebaseerd op `AthenaHardResetManager.kt` op `master`):
+     - Geblokkeerd als protocol actief is (`isProtocolActive()`).
+     - Leegt de Room KMP database (`clearAllTables()`).
+     - Wist veldwerk- en projectdataset-voorkeuren (`survey_state`, `project_data_json` / overeenkomstige DataStore-keys), met **volledig behoud** van profielgegevens, thuislocatie, permissies, app-updates en offline kaarten (`maps`, `osmdroid`, `updates`).
+     - Zet kaartthema terug op `DAY` (`Dagweergave`) en roept `WhatsNewPreferences.reset()` aan.
+     - Ruimt tijdelijke cache en alle Athena-submappen op behalve `maps`, en herstelt ontbrekende submappen (`ensureStructure`).
+     - Herstart de Android-app schoon naar `StartActivity`.
+4. `core/designsystem` / `composeApp` `composeResources/drawable/`:
+   - Voeg de vector-iconen `ic_radioactive_warning.xml` en `ic_mic_voice.xml` toe (uit `master`) zodat Stap 3.4 en Stap 4.6 ze rechtstreeks in Compose Multiplatform kunnen gebruiken.
+
+STRIKTE BOUW-, TEST- & CREDITREGELS:
+- Schrijf UITDRUKKELIJK GEEN unit-tests of instrumented tests.
+- Voer GEEN Git-commando's uit (geen commit/checkout/merge).
+- Voer PAS HELEMAAL OP HET EINDE VAN DEZE STAP ÉÉNMAAL `:app:assembleDebug` uit en los eventuele fouten op tot de build slaagt.
+- Vraag aan het einde kort of er een "Wat is nieuw?"-tekst gewenst is.
+- Eindig je antwoord met exact deze herinnering voor mij:
+  "Laatste acties voor jou: 1) voer zelf `git commit` & `git push` uit, 2) vraag je credits op via `/usage`, 3) open een nieuwe chat — **Voor stap 3.3: zet het model op Gemini Neon - Medium**."
+```
 
 ---
 
@@ -523,7 +573,7 @@ NIEUWE BESTANDEN IN `composeApp/.../feature/observations/`:
 - `manager/ObservationManagerScreen.kt` (overzichtelijke schermopbouw in Glass-sectiekaarten)
 - `manager/ObservationLocationSection.kt` (samenvatting + knop naar kaart-herpositionering + uitklapbare manuele coördinaten)
 - `manager/SimultaneousPartnersSection.kt` (gerelateerde exemplaren + simultane partnerselectie)
-- `editor/ManualObservationEditorDialog.kt` & `editor/ManualObservationEditorState.kt` (vervangt `ObservationEditorDialog.kt` + `dialog_manual_observation.xml` in Compose Multiplatform).
+- `editor/ManualObservationEditorDialog.kt` & `editor/ManualObservationEditorState.kt` (vervangt `ObservationEditorDialog.kt` + `dialog_manual_observation.xml` in Compose Multiplatform — **incl. `master`-commit `e5e0645`:** knop *"Actueel weer ophalen (YR.no)"* met foutmelding bij ontbrekende GPS-/kaartlocatie, én bij tikken op *Opslaan* tot max. 4 seconden wachten op een lopende automatische weer-fetch voordat wordt opgeslagen).
 
 BESTANDEN OM BIJ TE WERKEN IN `:app`:
 - `ObservationManagerActivity.kt`: reduceer tot een dunne Android-host (~80 regels) met `setContent` + `repositionMapLauncher` naar `LocationRepositionMapActivity`.
@@ -570,6 +620,7 @@ NIEUWE BESTANDEN IN `composeApp/.../feature/administration/`:
 - `ExchangeAndExportSection.kt` (scope, jaar-`GlassDropdown`, ronde/UTM-`GlassChip`s, e-mailen naar coördinator, JSON opslaan, CSV/GeoJSON exporteren)
 - `CoordinatorImportSection.kt` (lijst van submissions met `SubmissionCard`, imports-map scannen, bestanden kiezen, geconsolideerde CSV/GeoJSON-export, knop naar Totaalkaart)
 - `CoordinatorDialogs.kt` (`CoordinatorImportConfirmDialog` met overschrijf-/samenvoegkeuze + `CoordinatorDeleteConfirmDialog`).
+- `HardResetSection.kt` & `HardResetConfirmDialog.kt` (**nieuw uit `master`-commit `e5e0645`:** sectie *"Harde RESET (opnieuw beginnen)"* onderaan `AdministrationScreen`, geblokkeerd met melding wanneer een protocol actief is, plus een 3-traps `GlassFloatingDialog` met oranje rand `vt5_orange`, `ic_radioactive_warning`, stappenteller *"Stap 1/2/3 van 3"* en aanroep van `HardResetController.performHardReset()` + `restartApp()`).
 
 BESTANDEN OM BIJ TE WERKEN IN `:app`:
 - `AdministrationActivity.kt`: reduceer tot een dunne Android-host (~120 regels) die de Compose-UI rendert en de Android-specifieke intents/launchers afhandelt (`ACTION_OPEN_DOCUMENT`, `ACTION_CREATE_DOCUMENT`, e-mail met `FileProvider`-bijlage, navigatie naar `CoordinatorOverviewMapActivity`).
@@ -805,7 +856,11 @@ BESTANDEN OM BIJ TE WERKEN IN `:app`:
 
 UITVOERINGSEISEN:
 1. Bewaak elke subtiele veldwerk-regel uit `MapFragment.kt` (o.a. verankeren van verrekijker+pijl op opgeslagen standplaats tijdens actief protocol tegen GPS-drift, groene `✓`-standplaatsen op Overzichtskaart inclusief nulwaarnemingen, exacte reactielatentie, spraakinvoer en Bluetooth-knop-trigger).
-2. Elk nieuw bestand blijft overzichtelijk (~200–400 regels).
+2. **Neem ook de veldwerkverbeteringen uit `master`-commit `e5e0645` mee:**
+   - **Snelkeuze-actie (`quickPickLittleOwl`):** tijdens actief protocol pauzeert dit direct `PLAYBACK` (indien actief), klapt de overlay in en start meteen de prikmodus voor een steenuil-waarneming.
+   - **Protocol start-default:** bij het starten van een protocol schakelt het kaartthema standaard naar **Dagweergave (`DAY`)**, met directe Dag/Nacht-toggle in de protocol-overlay.
+   - **Protocol info-popups:** state/events voor de info-popups bij *Stoppen (5 min naluisteren gestart)* en *Pauzeren (hervat waar gebleven)*.
+3. Elk nieuw bestand blijft overzichtelijk (~200–400 regels).
 
 STRIKTE BOUW-, TEST- & CREDITREGELS:
 - Schrijf UITDRUKKELIJK GEEN unit-tests of instrumented tests.
@@ -839,10 +894,10 @@ BESTANDEN OM TE LEZEN:
 - Alle in Stap 4.5 aangemaakte bestanden in `composeApp/.../feature/fieldmap/`
 
 NIEUWE BESTANDEN IN `composeApp/src/commonMain/kotlin/be/npmiddenkust/athena/`:
-- `feature/fieldmap/FieldMapScreen.kt` (hoofdscherm met `AthenaMapSurface`, top-chips voor dag/donker/roodlicht/satelliet/500m-raster/overzicht, actieknoppen voor protocolstart, handmatige waarneming, spraakinvoer en centreren)
-- `feature/fieldmap/ProtocolOverlayBar.kt` (uitklapbare/inklapbare Glassmorph protocol-overlay met fase-indicator, afteltimer, directe uilenknop, pauze, noodstop en bosuil-noodstop — 1-op-1 op basis van `view_protocol_overlay.xml`)
+- `feature/fieldmap/FieldMapScreen.kt` (hoofdscherm met `AthenaMapSurface`, top-chips voor dag/donker/roodlicht/satelliet/500m-raster/overzicht, actieknoppen voor protocolstart, handmatige waarneming, compacte spraakinvoer-icoonknop `ic_mic_voice` + `?`-helpknop met IDLE/LISTENING/PARSING tint, en centreren)
+- `feature/fieldmap/ProtocolOverlayBar.kt` (uitklapbare/inklapbare Glassmorph protocol-overlay met fase-indicator, afteltimer, **altijd zichtbare snelkeuze-knop (`+1`) bovenaan**, Dagweergave/Nachtweergave-chips, spraak-icoonknop + `?`-helpknop, directe uilenknop, pauze, noodstop en bosuil-noodstop — 1-op-1 op basis van `view_protocol_overlay.xml` incl. `master`-commit `e5e0645`)
 - `feature/fieldmap/FieldMapBanners.kt` (GPS-lock statusbanner, uilenlocatie-kiezen-banner, simultaan-plaatsingsbanner met teller & annuleren)
-- `feature/fieldmap/FieldMapDialogs.kt` (`NewStationConfirmDialog`, `SelectRoundDialog`, `SimultaneousPointConfirmDialog` + koppeling aan `ManualObservationEditorDialog`)
+- `feature/fieldmap/FieldMapDialogs.kt` (`NewStationConfirmDialog`, `SelectRoundDialog`, `SimultaneousPointConfirmDialog`, `ProtocolInfoDialog` uit `dialog_protocol_info.xml` voor pauze/stop-uitleg + koppeling aan `ManualObservationEditorDialog`)
 - `AthenaRootApp.kt` (gedeelde Compose Multiplatform root-navigatie tussen alle schermen `Start`, `FieldMap`, `Observations`, `ObservationManager`, `Administration`, `CoordinatorOverview`, `LocationReposition`, `AssignedRoute`, `Navigation`, `Settings`, `UtmBlockPicker`, `HomeLocationPicker` — zodat zowel Android als iOS exact dezelfde volledige app-flow draaien!).
 
 BESTANDEN OM BIJ TE WERKEN / OP TE RUIMEN IN `:app`:
@@ -865,7 +920,7 @@ STRIKTE BOUW-, TEST- & CREDITREGELS:
 - Eindig je antwoord met exact deze herinnering voor mij:
   "Laatste acties voor jou: 1) doe een uitgebreide praktijktest van heel de Android-app op je toestel en vergelijk 1-op-1 met `master`, 2) voer zelf `git commit` & `git push` uit, 3) vraag je credits op via `/usage`, 4) open een nieuwe chat — **Voor stap 5.1: zet het model op Gemini Neon - High**."
 ```
-
+##AFGEWERKT TOT HIER 29-12-2026 17:15
 ---
 
 # FASE 5 — iOS-Implementatie (`iosMain`), `iosApp` & Codemagic.io
@@ -901,7 +956,9 @@ NIEUWE BESTANDEN IN `iosMain` (verspreid over `:core:designsystem` en `:core:dat
    - `SFSpeechRecognizer` (Nederlands `nl-BE` / `nl-NL`) voor spraakinvoer + `AVSpeechSynthesizer` voor routenavigatie-TTS.
 5. `core/data/src/iosMain/.../platform/IosFileStorageAndShare.kt`:
    - Bestandsstructuur in iOS App `Documents/Athena/{sounds,maps,logs,imports,exports,errors,assets,results}`, export/delen via `UIActivityViewController`, JSON-import via `UIDocumentPickerViewController` en PDF-weergave via `QLPreviewController` / `UIDocumentInteractionController`.
-6. Zorg dat de Android-only GitHub APK-updater (`AppUpdateManager`) op iOS volledig verborgen/uitgeschakeld is (Apple App Store vereiste!).
+6. `core/data/src/iosMain/.../platform/IosHardResetController.kt`:
+   - Implementeert `HardResetController` voor iOS: geblokkeerd tijdens actief protocol, leegt Room KMP DB, wist veldwerk-/projectdataset-keys in DataStore + `WhatsNewPreferences.reset()`, zet kaartthema op `DAY`, ruimt `Documents/Athena` submappen op behalve `maps` (en herstelt ontbrekende submappen), en reset de root Compose-navigatiestate schoon terug naar `Start` (op iOS nooit `exitProcess` aanroepen i.v.m. App Store guidelines).
+7. Zorg dat de Android-only GitHub APK-updater (`AppUpdateManager`) op iOS volledig verborgen/uitgeschakeld is (Apple App Store vereiste!).
 
 LET OP (WINDOWS-OMGEVING):
 - Omdat we op Windows werken kan de iOS-target hier lokaal niet gelinkt worden (`iosArm64` vereist macOS/Codemagic). Controleer daarom alle Kotlin/Native cinterop-imports (`platform.MapKit.*`, `platform.CoreLocation.*`, `platform.AVFAudio.*`, `platform.Speech.*`, `platform.UIKit.*`, `platform.Foundation.*`, `kotlinx.cinterop.*`) extra nauwkeurig op exacte signatures!

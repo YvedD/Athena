@@ -24,4 +24,7 @@ dependencyResolutionManagement {
 
 rootProject.name = "Athena"
 include(":app")
- 
+include(":core:domain")
+include(":core:data")
+include(":core:designsystem")
+include(":composeApp")
