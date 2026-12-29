@@ -120,7 +120,7 @@ internal object OsmNightVisionApplier {
         val targetSource = when (layer) {
             AthenaMapLayer.TOPO -> openTopoMap
             AthenaMapLayer.SATELLITE -> satellite
-            AthenaMapLayer.DARK, AthenaMapLayer.RED_LIGHT -> TileSourceFactory.MAPNIK
+            AthenaMapLayer.OSM, AthenaMapLayer.DARK, AthenaMapLayer.RED_LIGHT -> TileSourceFactory.MAPNIK
         }
         if (mapView.tileProvider.tileSource.name() != targetSource.name()) {
             mapView.setTileSource(targetSource)
@@ -146,7 +146,7 @@ internal object OsmNightVisionApplier {
                 tilesOverlay.loadingLineColor = LOADING_LINE_DARK
                 mapView.setBackgroundColor(LOADING_BG_DARK)
             }
-            AthenaMapLayer.TOPO -> {
+            AthenaMapLayer.TOPO, AthenaMapLayer.OSM -> {
                 tilesOverlay.setColorFilter(null)
                 tilesOverlay.loadingBackgroundColor = LOADING_BG_DAY
                 tilesOverlay.loadingLineColor = LOADING_LINE_DAY

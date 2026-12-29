@@ -54,6 +54,13 @@ internal class OsmPolylinesOverlay : Overlay() {
     }
     private val simArrowFillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
 
+    private var routeDashedEffect: DashPathEffect? = null
+    private val routeArrowFillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+    private val routeArrowOutlinePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeJoin = Paint.Join.ROUND
+    }
+
     fun updateScene(newScene: AthenaMapScene) {
         scene = newScene
     }
@@ -70,6 +77,8 @@ internal class OsmPolylinesOverlay : Overlay() {
             simDashedPaint.strokeWidth = 3f * density
             simDashedPaint.pathEffect = DashPathEffect(floatArrayOf(9f * density, 6f * density), 0f)
             simArrowOutlinePaint.strokeWidth = 2.2f * density
+            routeDashedEffect = DashPathEffect(floatArrayOf(10f * density, 7f * density), 0f)
+            routeArrowOutlinePaint.strokeWidth = 1.5f * density
         }
 
         val projection = mapView.projection
@@ -98,13 +107,71 @@ internal class OsmPolylinesOverlay : Overlay() {
             else path.lineTo(p0.x.toFloat(), p0.y.toFloat())
         }
         val strokePx = line.strokeWidthDp * density
-        routeCasingPaint.color = if (isRed) 0xCC0A0000.toInt() else 0xCC0D1110.toInt()
+        val dashEffect = if (line.dashed) routeDashedEffect else null
+        routeCasingPaint.color = line.casingColorArgb?.toInt()
+            ?: if (isRed) 0xCC0A0000.toInt() else 0xCC0D1110.toInt()
         routeCasingPaint.strokeWidth = strokePx + 2.4f * density
+        routeCasingPaint.pathEffect = dashEffect
         routeLinePaint.color = line.colorArgb?.toInt()
             ?: if (isRed) 0xE6D94B2B.toInt() else 0xFF9103A9.toInt()
         routeLinePaint.strokeWidth = strokePx
+        routeLinePaint.pathEffect = dashEffect
         canvas.drawPath(path, routeCasingPaint)
         canvas.drawPath(path, routeLinePaint)
+
+        if (line.showDirectionArrows && line.points.size >= 2) {
+            drawRouteDirectionArrows(canvas, projection, line.points, density, isRed)
+        }
+    }
+
+    private fun drawRouteDirectionArrows(
+        canvas: Canvas,
+        projection: org.osmdroid.views.Projection,
+        points: List<GeoCoordinate>,
+        density: Float,
+        isRed: Boolean
+    ) {
+        val spacing = 110f * density
+        val arrowLength = 14f * density
+        val arrowHalfWidth = 6f * density
+        routeArrowFillPaint.color = if (isRed) 0xFFF5C6B8.toInt() else android.graphics.Color.WHITE
+        routeArrowOutlinePaint.color = if (isRed) 0xFF3A0A06.toInt() else 0xFF003C5A.toInt()
+
+        var distanceToNextArrow = spacing
+        for (index in 0 until points.lastIndex) {
+            toPixels(projection, points[index], p0)
+            toPixels(projection, points[index + 1], p1)
+            val startX = p0.x.toFloat()
+            val startY = p0.y.toFloat()
+            val deltaX = (p1.x - p0.x).toFloat()
+            val deltaY = (p1.y - p0.y).toFloat()
+            val segmentLength = hypot(deltaX.toDouble(), deltaY.toDouble()).toFloat()
+            if (segmentLength <= 0f) continue
+
+            val dirX = deltaX / segmentLength
+            val dirY = deltaY / segmentLength
+            var distOnSegment = 0f
+            while (distOnSegment + distanceToNextArrow <= segmentLength) {
+                distOnSegment += distanceToNextArrow
+                val cx = startX + dirX * distOnSegment
+                val cy = startY + dirY * distOnSegment
+                val tipX = cx + dirX * arrowLength / 2f
+                val tipY = cy + dirY * arrowLength / 2f
+                val baseX = cx - dirX * arrowLength / 2f
+                val baseY = cy - dirY * arrowLength / 2f
+                val perpX = -dirY
+                val perpY = dirX
+                arrowPath.reset()
+                arrowPath.moveTo(tipX, tipY)
+                arrowPath.lineTo(baseX + perpX * arrowHalfWidth, baseY + perpY * arrowHalfWidth)
+                arrowPath.lineTo(baseX - perpX * arrowHalfWidth, baseY - perpY * arrowHalfWidth)
+                arrowPath.close()
+                canvas.drawPath(arrowPath, routeArrowFillPaint)
+                canvas.drawPath(arrowPath, routeArrowOutlinePaint)
+                distanceToNextArrow = spacing
+            }
+            distanceToNextArrow -= segmentLength - distOnSegment
+        }
     }
 
     private fun drawBearingArrow(

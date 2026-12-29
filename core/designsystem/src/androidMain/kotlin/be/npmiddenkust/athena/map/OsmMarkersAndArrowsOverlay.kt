@@ -183,11 +183,36 @@ internal class OsmMarkersAndArrowsOverlay : Overlay() {
         density: Float,
         isRed: Boolean
     ) {
+        if (marker.isSelected) {
+            val radius = 15f * density
+            fillPaint.color = if (isRed) 0x41D94B2B else 0x4B80D97A
+            canvas.drawCircle(cx, cy, radius * 1.65f, fillPaint)
+
+            val pinFill = marker.colorArgb?.toInt()
+                ?: if (isRed) 0xFFD94B2B.toInt() else 0xFF10823E.toInt()
+            val pinOutline = if (isRed) 0xCC5E1A12.toInt() else Color.WHITE
+            drawDotMarker(canvas, cx, cy, radius, pinFill, pinOutline, 2.5f * density)
+
+            val s = 6.5f * density
+            arrowPath.reset()
+            arrowPath.moveTo(cx, cy - s)
+            arrowPath.lineTo(cx + s, cy - 0.1f * s)
+            arrowPath.lineTo(cx + 0.72f * s, cy - 0.1f * s)
+            arrowPath.lineTo(cx + 0.72f * s, cy + 0.85f * s)
+            arrowPath.lineTo(cx - 0.72f * s, cy + 0.85f * s)
+            arrowPath.lineTo(cx - 0.72f * s, cy - 0.1f * s)
+            arrowPath.lineTo(cx - s, cy - 0.1f * s)
+            arrowPath.close()
+            fillPaint.color = if (isRed) 0xFFF5C6B8.toInt() else Color.WHITE
+            canvas.drawPath(arrowPath, fillPaint)
+            return
+        }
+
         drawDotMarker(
             canvas, cx, cy, 7f * density,
             fill = marker.colorArgb?.toInt() ?: if (isRed) 0xE6C85A17.toInt() else 0xFFFFA94D.toInt(),
             outline = if (isRed) 0xFFF5C6B8.toInt() else Color.WHITE,
-            strokeWidth = 1.5f * density
+            strokeWidth = 2f * density
         )
         val label = marker.title.ifBlank { "Thuis" }
         homeLabelPaint.color = if (isRed) 0xFFF5C6B8.toInt() else Color.WHITE

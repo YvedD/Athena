@@ -8,6 +8,7 @@ import be.npmiddenkust.athena.GeoCoordinate
  */
 enum class AthenaMapLayer {
     TOPO,
+    OSM,
     DARK,
     SATELLITE,
     RED_LIGHT;
@@ -16,7 +17,7 @@ enum class AthenaMapLayer {
         get() = this == RED_LIGHT
 
     val isLightBackground: Boolean
-        get() = this == TOPO
+        get() = this == TOPO || this == OSM
 }
 
 /**
@@ -139,7 +140,10 @@ data class MapPolylineModel(
     val points: List<GeoCoordinate>,
     val kind: MapPolylineKind,
     val colorArgb: Long? = null,
-    val strokeWidthDp: Float = 3f
+    val strokeWidthDp: Float = 3f,
+    val dashed: Boolean = false,
+    val showDirectionArrows: Boolean = false,
+    val casingColorArgb: Long? = null
 )
 
 /**
