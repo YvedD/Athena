@@ -50,6 +50,8 @@ import be.npmiddenkust.athena.data.FieldSurveyVisitStore
 import be.npmiddenkust.athena.data.WeatherService
 import be.npmiddenkust.athena.data.WeatherSnapshot
 import be.npmiddenkust.athena.databinding.FragmentMapBinding
+import be.npmiddenkust.athena.feature.fieldmap.FieldMapHelpers
+import be.npmiddenkust.athena.feature.fieldmap.FieldMapSpatialHelper
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.chip.ChipGroup
 import com.google.android.material.switchmaterial.SwitchMaterial
@@ -543,7 +545,7 @@ class MapFragment : Fragment() {
     }
 
     private fun normalizeBearingDegrees(degrees: Double): Double =
-        ((degrees % 360.0) + 360.0) % 360.0
+        FieldMapHelpers.normalizeBearingDegrees(degrees)
 
     private fun startVoiceInput() {
         if (ContextCompat.checkSelfPermission(requireContext(), Manifest.permission.RECORD_AUDIO)
@@ -1726,15 +1728,8 @@ class MapFragment : Fragment() {
         ProtocolPhase.IDLE -> "" to ""
     }
 
-    private fun formatProtocolTimer(remainingMillis: Long): String {
-        val totalSeconds = ((remainingMillis + 999L) / 1_000L).coerceAtLeast(0L)
-        return String.format(
-            Locale.getDefault(),
-            "%02d:%02d",
-            totalSeconds / 60L,
-            totalSeconds % 60L
-        )
-    }
+    private fun formatProtocolTimer(remainingMillis: Long): String =
+        FieldMapHelpers.formatProtocolTimer(remainingMillis)
 
     fun applyLaunchMode(launchMode: String) {
         if (_binding != null && isAdded) {
@@ -2332,50 +2327,7 @@ class MapFragment : Fragment() {
     }
 
     private fun cloneObservationEntity(source: ObservationEntity): ObservationEntity =
-        ObservationEntity().apply {
-            id = source.id
-            roundId = source.roundId
-            visitId = source.visitId
-            roundNumber = source.roundNumber
-            observationCode = source.observationCode
-            observationTime = source.observationTime
-            observationType = source.observationType
-            simultaneous = source.simultaneous
-            directionAndDistance = source.directionAndDistance
-            hasDistance = source.hasDistance
-            distanceMeters = source.distanceMeters
-            headingDegrees = source.headingDegrees
-            notes = source.notes
-            species = source.species
-            stationCode = source.stationCode
-            hasCoordinates = source.hasCoordinates
-            latitude = source.latitude
-            longitude = source.longitude
-            hasObserverCoordinates = source.hasObserverCoordinates
-            observerLatitude = source.observerLatitude
-            observerLongitude = source.observerLongitude
-            utmCode = source.utmCode
-            utmQuadrant = source.utmQuadrant
-            mgrs = source.mgrs
-            utmEasting = source.utmEasting
-            utmNorthing = source.utmNorthing
-            coordinateSource = source.coordinateSource
-            temperatureC = source.temperatureC
-            precipitation = source.precipitation
-            cloudCover = source.cloudCover
-            moonPhase = source.moonPhase
-            wind = source.wind
-            observedAtMillis = source.observedAtMillis
-            createdAtMillis = source.createdAtMillis
-            stationUtmCode = source.stationUtmCode
-            triggerPhase = source.triggerPhase
-            responseLatencySeconds = source.responseLatencySeconds
-            behaviorType = source.behaviorType
-            individualCount = source.individualCount
-            simultaneousGroupId = source.simultaneousGroupId
-            windBeaufort = source.windBeaufort
-            windSpeedMs = source.windSpeedMs
-        }
+        FieldMapHelpers.cloneObservationEntity(source)
 
     private fun startSimultaneousPlacementSession(
         firstObservation: ObservationEntity,
@@ -2754,17 +2706,11 @@ class MapFragment : Fragment() {
         originalMillis: Long,
         originalFormattedHm: String,
         enteredHm: String
-    ): Long {
-        if (enteredHm == originalFormattedHm) return originalMillis
-        val (hour, minute) = enteredHm.split(":").map(String::toInt)
-        return Calendar.getInstance().apply {
-            timeInMillis = originalMillis
-            set(Calendar.HOUR_OF_DAY, hour)
-            set(Calendar.MINUTE, minute)
-            set(Calendar.SECOND, 0)
-            set(Calendar.MILLISECOND, 0)
-        }.timeInMillis
-    }
+    ): Long = FieldMapHelpers.adjustTimeKeepingSecondsIfUnchanged(
+        originalMillis = originalMillis,
+        originalFormattedHm = originalFormattedHm,
+        enteredHm = enteredHm
+    )
 
     private fun saveSimultaneousPlacementSession(
         session: SimultaneousPlacementSession,
@@ -3416,17 +3362,11 @@ class MapFragment : Fragment() {
         observationConnectionsOverlay.setConnections(combinedConnections)
     }
 
-    private fun normalizeUtmDisplayCode(utmCode: String): String {
-        return UtmUtil.parseAssignedBlock(utmCode)?.displayCode
-            ?: utmCode.trim().uppercase(Locale.ROOT)
-    }
+    private fun normalizeUtmDisplayCode(utmCode: String): String =
+        FieldMapHelpers.normalizeUtmDisplayCode(utmCode)
 
     private fun hasValidStationCoordinates(latitude: Double, longitude: Double): Boolean =
-        latitude.isFinite() &&
-            longitude.isFinite() &&
-            latitude in -90.0..90.0 &&
-            longitude in -180.0..180.0 &&
-            !(latitude == 0.0 && longitude == 0.0)
+        FieldMapHelpers.hasValidStationCoordinates(latitude, longitude)
 
     private fun buildCurrentStationIndex(): StationAnchorResolver.StationIndex =
         StationAnchorResolver.buildIndex(allStationVisits, loadedObservations)
@@ -3507,95 +3447,31 @@ class MapFragment : Fragment() {
     }
 
     private fun computeTonightQuadrantProgress(utmCode: String): QuadrantProgressSummary {
-        val normTarget = normalizeUtmDisplayCode(utmCode)
-        if (normTarget.isEmpty()) return QuadrantProgressSummary("", emptyMap())
-        val todayNightDate = SurveyNightClock.surveyNightDate(System.currentTimeMillis())
-        val completed = LinkedHashMap<Int, Int>()
-
-        allStationVisits.forEach { visit ->
-            if (visit.roundNumber !in 1..3) return@forEach
-            if (visit.outcome == StationVisitEntity.OUTCOME_IN_PROGRESS) return@forEach
-            val refMillis = visit.startedAtMillis.takeIf { it > 0L } ?: visit.createdAtMillis
-            val date = visit.surveyDate.trim().ifBlank {
-                if (refMillis > 0L) SurveyNightClock.surveyNightDate(refMillis) else ""
-            }
-            if (date != todayNightDate) return@forEach
-            val (normUtm, quadrant) = resolveStationVisitUtmAndQuadrant(visit) ?: return@forEach
-            if (normUtm == normTarget) {
-                val existing = completed[quadrant]
-                if (existing == null || visit.roundNumber > existing) {
-                    completed[quadrant] = visit.roundNumber
-                }
-            }
-        }
-
-        loadedObservations.forEach { obs ->
-            if (obs.roundNumber !in 1..3) return@forEach
-            val refMillis = obs.observedAtMillis.takeIf { it > 0L } ?: obs.createdAtMillis
-            if (refMillis <= 0L) return@forEach
-            val date = SurveyNightClock.surveyNightDate(refMillis)
-            if (date != todayNightDate) return@forEach
-            val (normUtm, quadrant) = resolveObservationStationUtmAndQuadrant(obs) ?: return@forEach
-            if (normUtm == normTarget) {
-                val existing = completed[quadrant]
-                if (existing == null || obs.roundNumber > existing) {
-                    completed[quadrant] = obs.roundNumber
-                }
-            }
-        }
-
-        return QuadrantProgressSummary(normTarget, completed)
+        val summary = FieldMapSpatialHelper.computeTonightQuadrantProgress(
+            utmCode = utmCode,
+            stationVisits = allStationVisits,
+            observations = loadedObservations,
+            todayNightDate = SurveyNightClock.surveyNightDate(System.currentTimeMillis())
+        )
+        return QuadrantProgressSummary(summary.utmCode, summary.completedByQuadrant)
     }
 
     private fun refreshCompletedQuadrantsOverlay() {
-        val todayNightDate = SurveyNightClock.surveyNightDate(System.currentTimeMillis())
-        val onlyTonight = !isOverviewMode
-
-        // Key: (utmCode, quadrant, surveyDate, roundNumber) in veldwerkmodus (vanavond),
-        // of (utmCode, quadrant) met hoogste ronde in overzichtsmodus.
-        val entries = LinkedHashMap<Pair<String, Int>, CompletedQuadrantPolygon>()
-
-        fun register(utmCode: String, quadrant: Int, roundNumber: Int, surveyDate: String) {
-            if (roundNumber !in 1..3 || quadrant !in 1..4) return
-            if (onlyTonight && surveyDate != todayNightDate) return
-            val allQuads = resolveQuadrantCorners(utmCode) ?: return
-            val corners = allQuads.getOrNull(quadrant - 1) ?: return
-            val key = utmCode to quadrant
-            val existing = entries[key]
-            if (existing == null ||
-                surveyDate > existing.surveyDate ||
-                (surveyDate == existing.surveyDate && roundNumber > existing.roundNumber)
-            ) {
-                entries[key] = CompletedQuadrantPolygon(
-                    utmCode = utmCode,
-                    quadrant = quadrant,
-                    roundNumber = roundNumber,
-                    surveyDate = surveyDate,
-                    corners = corners
-                )
-            }
+        val quads = FieldMapSpatialHelper.computeCompletedQuadrants(
+            stationVisits = allStationVisits,
+            observations = loadedObservations,
+            onlyTonight = !isOverviewMode,
+            todayNightDate = SurveyNightClock.surveyNightDate(System.currentTimeMillis())
+        ).map { q ->
+            CompletedQuadrantPolygon(
+                utmCode = q.utmCode,
+                quadrant = q.quadrant,
+                roundNumber = q.roundNumber,
+                surveyDate = q.surveyDate,
+                corners = q.corners.toGeoPoints()
+            )
         }
-
-        allStationVisits.forEach { visit ->
-            if (visit.roundNumber !in 1..3) return@forEach
-            if (visit.outcome == StationVisitEntity.OUTCOME_IN_PROGRESS) return@forEach
-            val refMillis = visit.startedAtMillis.takeIf { it > 0L } ?: visit.createdAtMillis
-            val date = visit.surveyDate.trim().ifBlank {
-                if (refMillis > 0L) SurveyNightClock.surveyNightDate(refMillis) else ""
-            }
-            val (normUtm, quadrant) = resolveStationVisitUtmAndQuadrant(visit) ?: return@forEach
-            register(normUtm, quadrant, visit.roundNumber, date)
-        }
-
-        loadedObservations.forEach { obs ->
-            if (obs.roundNumber !in 1..3) return@forEach
-            val refMillis = obs.observedAtMillis.takeIf { it > 0L } ?: obs.createdAtMillis
-            val date = if (refMillis > 0L) SurveyNightClock.surveyNightDate(refMillis) else ""
-            val (normUtm, quadrant) = resolveObservationStationUtmAndQuadrant(obs) ?: return@forEach
-            register(normUtm, quadrant, obs.roundNumber, date)
-        }
-
-        completedQuadrantsOverlay.setQuadrants(entries.values.toList())
+        completedQuadrantsOverlay.setQuadrants(quads)
     }
 
     private fun formatQuadrantSlotsText(completedByQuadrant: Map<Int, Int>): String =
@@ -3704,11 +3580,7 @@ class MapFragment : Fragment() {
     }
 
     private fun hasValidCoordinates(record: ObservationEntity): Boolean =
-        record.hasCoordinates &&
-                record.latitude.isFinite() &&
-                record.longitude.isFinite() &&
-                record.latitude in -90.0..90.0 &&
-                record.longitude in -180.0..180.0
+        FieldMapHelpers.hasValidCoordinates(record)
 
     private fun observationAtTap(point: GeoPoint): ObservationEntity? {
         val map = _binding?.mapView ?: return null
