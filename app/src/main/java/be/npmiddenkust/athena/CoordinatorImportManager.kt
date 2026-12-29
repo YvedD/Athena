@@ -164,6 +164,32 @@ internal object CoordinatorImportManager {
     internal fun parseStringArrayJson(raw: String?): List<String> =
         CoordinatorImportParser.parseStringArrayJson(raw)
 
+    fun resolveDisplayName(context: Context, uri: Uri): String {
+        runCatching {
+            context.contentResolver.query(
+                uri,
+                arrayOf(OpenableColumns.DISPLAY_NAME),
+                null,
+                null,
+                null
+            )?.use { cursor ->
+                if (cursor.moveToFirst()) {
+                    val idx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                    if (idx >= 0) {
+                        val name = cursor.getString(idx)?.trim()
+                        if (!name.isNullOrEmpty()) return name
+                    }
+                }
+            }
+        }
+        val segment = uri.lastPathSegment?.substringAfterLast('/')?.trim()
+        return segment?.takeIf { it.isNotEmpty() } ?: "inzending.json"
+    }
+
+    suspend fun readRawJsonFromUri(context: Context, uri: Uri): String = withContext(Dispatchers.IO) {
+        readTextWithLimit(context.applicationContext ?: context, uri)
+    }
+
     private fun readTextWithLimit(context: Context, uri: Uri): String {
         val inputStream = context.contentResolver.openInputStream(uri)
             ?: throw IOException("Kon het gekozen bestand niet openen.")
@@ -184,27 +210,5 @@ internal object CoordinatorImportManager {
             }
             return output.toString(Charsets.UTF_8.name())
         }
-    }
-
-    private fun resolveDisplayName(context: Context, uri: Uri): String {
-        runCatching {
-            context.contentResolver.query(
-                uri,
-                arrayOf(OpenableColumns.DISPLAY_NAME),
-                null,
-                null,
-                null
-            )?.use { cursor ->
-                if (cursor.moveToFirst()) {
-                    val idx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
-                    if (idx >= 0) {
-                        val name = cursor.getString(idx)?.trim()
-                        if (!name.isNullOrEmpty()) return name
-                    }
-                }
-            }
-        }
-        val segment = uri.lastPathSegment?.substringAfterLast('/')?.trim()
-        return segment?.takeIf { it.isNotEmpty() } ?: "inzending.json"
     }
 }

@@ -7,6 +7,7 @@ import be.npmiddenkust.athena.designsystem.resources.ic_dropdown_arrow
 import be.npmiddenkust.athena.designsystem.resources.ic_home
 import be.npmiddenkust.athena.designsystem.resources.ic_menu_directions
 import be.npmiddenkust.athena.designsystem.resources.ic_protocol_pdf
+import be.npmiddenkust.athena.designsystem.resources.ic_radioactive_warning
 import be.npmiddenkust.athena.designsystem.resources.ic_round_status_missing
 import be.npmiddenkust.athena.designsystem.resources.ic_round_status_ok
 import be.npmiddenkust.athena.designsystem.resources.ic_settings
@@ -30,6 +31,7 @@ object GlassIcons {
     val WelcomeInfo: DrawableResource get() = Res.drawable.ic_welcome_info
     val WhatsNew: DrawableResource get() = Res.drawable.ic_whats_new
     val ProtocolPdf: DrawableResource get() = Res.drawable.ic_protocol_pdf
+    val RadioactiveWarning: DrawableResource get() = Res.drawable.ic_radioactive_warning
     val RoundStatusOk: DrawableResource get() = Res.drawable.ic_round_status_ok
     val RoundStatusMissing: DrawableResource get() = Res.drawable.ic_round_status_missing
 }

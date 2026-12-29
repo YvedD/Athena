@@ -76,6 +76,14 @@ internal object AthenaExchangeManager {
             filter = filter,
             writeArchive = writeArchiveToSaf
         )
+        cacheBuiltPackage(appContext, built)
+    }
+
+    suspend fun cacheBuiltPackage(
+        context: Context,
+        built: BuiltExchangePackage
+    ): ExchangePackageResult = withContext(Dispatchers.IO) {
+        val appContext = context.applicationContext ?: context
         val now = System.currentTimeMillis()
         val exportsCacheDir = File(appContext.cacheDir, CACHE_SUBDIR).apply {
             if (!exists() && !mkdirs()) {

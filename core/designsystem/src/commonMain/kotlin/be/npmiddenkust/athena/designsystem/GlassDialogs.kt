@@ -23,6 +23,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -38,6 +39,7 @@ import androidx.compose.ui.window.DialogProperties
 fun GlassFloatingDialog(
     onDismissRequest: () -> Unit,
     modifier: Modifier = Modifier,
+    borderColor: Color = AthenaGlassTheme.colors.cyanStroke,
     dismissOnBackPress: Boolean = true,
     dismissOnClickOutside: Boolean = true,
     showTopHighlight: Boolean = true,
@@ -63,6 +65,7 @@ fun GlassFloatingDialog(
                 .fillMaxWidth()
                 .padding(horizontal = 20.dp)
                 .widthIn(max = GlassDimensions.DialogMaxWidth),
+            borderColor = borderColor,
             showTopHighlight = showTopHighlight,
             includeNightVisionScrim = includeNightVisionScrim,
             contentPadding = contentPadding,
@@ -78,6 +81,7 @@ fun GlassFloatingDialog(
 @Composable
 fun GlassDialogCardSurface(
     modifier: Modifier = Modifier,
+    borderColor: Color = AthenaGlassTheme.colors.cyanStroke,
     showTopHighlight: Boolean = true,
     includeNightVisionScrim: Boolean = true,
     contentPadding: PaddingValues = PaddingValues(
@@ -95,7 +99,7 @@ fun GlassDialogCardSurface(
         modifier = modifier.clip(shape),
         shape = shape,
         color = colors.cardBg,
-        border = BorderStroke(GlassBorders.Dialog, colors.cyanStroke),
+        border = BorderStroke(GlassBorders.Dialog, borderColor),
         tonalElevation = 0.dp,
         shadowElevation = 12.dp,
     ) {
