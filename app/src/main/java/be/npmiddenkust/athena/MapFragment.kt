@@ -410,10 +410,9 @@ class MapFragment : Fragment() {
             }
         }
 
-        defaultVoiceChipBg = binding.chipVoice.chipBackgroundColor
-        defaultVoiceChipStroke = binding.chipVoice.chipStrokeColor
-        defaultVoiceChipText = binding.chipVoice.textColors
-        binding.chipVoice.setOnClickListener { startVoiceInput() }
+        binding.btnVoice.setOnClickListener { startVoiceInput() }
+        binding.protocolOverlay.btnProtocolVoice.setOnClickListener { startVoiceInput() }
+        binding.protocolOverlay.btnProtocolVoiceHelp.setOnClickListener { showVoiceInputHelp() }
         updateFieldworkControlsVisibility()
         binding.btnStartProtocol.setOnClickListener {
             requestStartProtocolFromStartScreen()
@@ -430,7 +429,9 @@ class MapFragment : Fragment() {
             if (enabled && pendingAutoStartProtocolOnFirstGpsFix) {
                 pendingAutoStartProtocolOnFirstGpsFix = false
             }
-            binding.chipVoice.visibility = if (enabled) View.GONE else View.VISIBLE
+            val voiceVisibility = if (enabled) View.GONE else View.VISIBLE
+            binding.btnVoice.visibility = voiceVisibility
+            binding.btnVoiceHelp.visibility = voiceVisibility
             updateFieldworkControlsVisibility()
             binding.chipOverview.setText(if (enabled) R.string.map_mode_overview else R.string.map_mode_fieldwork)
             locationOverlay?.isEnabled = !enabled
@@ -492,27 +493,15 @@ class MapFragment : Fragment() {
     }
 
     private fun updateVoiceChipState(state: AsrChipState) {
-        val chip = _binding?.chipVoice ?: return
-        when (state) {
-            AsrChipState.LISTENING -> {
-                chip.setText(R.string.map_voice_listening)
-                chip.chipBackgroundColor = ColorStateList.valueOf(Color.parseColor("#2E7D32"))
-                chip.chipStrokeColor = ColorStateList.valueOf(Color.parseColor("#4CAF50"))
-                chip.setTextColor(Color.WHITE)
-            }
-            AsrChipState.PARSING -> {
-                chip.setText(R.string.map_voice_parsing)
-                chip.chipBackgroundColor = ColorStateList.valueOf(Color.parseColor("#EF6C00"))
-                chip.chipStrokeColor = ColorStateList.valueOf(Color.parseColor("#FFA726"))
-                chip.setTextColor(Color.WHITE)
-            }
-            AsrChipState.IDLE -> {
-                chip.setText(R.string.map_voice_input)
-                chip.chipBackgroundColor = defaultVoiceChipBg
-                chip.chipStrokeColor = defaultVoiceChipStroke
-                defaultVoiceChipText?.let { chip.setTextColor(it) }
-            }
+        val currentBinding = _binding ?: return
+        val tintColor = when (state) {
+            AsrChipState.LISTENING -> Color.parseColor("#4CAF50")
+            AsrChipState.PARSING -> ContextCompat.getColor(requireContext(), R.color.vt5_orange)
+            AsrChipState.IDLE -> ContextCompat.getColor(requireContext(), R.color.vt5_glass_cyan_bright)
         }
+        val tintList = ColorStateList.valueOf(tintColor)
+        currentBinding.btnVoice.imageTintList = tintList
+        currentBinding.protocolOverlay.btnProtocolVoice.imageTintList = tintList
     }
 
     private fun resetVoiceCaptureState() {
@@ -866,6 +855,20 @@ class MapFragment : Fragment() {
             isProtocolOverlayCollapsed = !isProtocolOverlayCollapsed
             renderProtocolOverlay(ProtocolSessionController.state.value)
         }
+        overlay.btnProtocolQuickPick.setOnClickListener {
+            val state = ProtocolSessionController.state.value
+            if (!state.phase.isActive) return@setOnClickListener
+            if (state.phase == ProtocolPhase.PLAYBACK) {
+                ProtocolSessionController.pausePlayback(requireContext())
+            }
+            val updatedState = ProtocolSessionController.state.value
+            enterProtocolOwlPickMode(
+                state = updatedState,
+                isExtra = true,
+                species = getString(R.string.species_little_owl),
+                isProtocolObservation = true
+            )
+        }
         overlay.btnProtocolStart.setOnClickListener {
             val state = ProtocolSessionController.state.value
             if (state.phase == ProtocolPhase.READY || state.phase == ProtocolPhase.PAUSED) {
@@ -876,12 +879,20 @@ class MapFragment : Fragment() {
             val state = ProtocolSessionController.state.value
             if (state.phase == ProtocolPhase.PLAYBACK) {
                 ProtocolSessionController.pausePlayback(requireContext())
+                showProtocolInfoPopup(
+                    titleRes = R.string.protocol_pause_popup_title,
+                    messageRes = R.string.protocol_pause_popup_message
+                )
             }
         }
         overlay.btnProtocolStop.setOnClickListener {
             val state = ProtocolSessionController.state.value
             if (state.phase.isPrePostListenActive) {
                 ProtocolSessionController.stopPlaybackAndPostListen(requireContext())
+                showProtocolInfoPopup(
+                    titleRes = R.string.protocol_stop_popup_title,
+                    messageRes = R.string.protocol_stop_popup_message
+                )
             }
         }
         overlay.btnProtocolCancelReady.setOnClickListener {
@@ -900,6 +911,24 @@ class MapFragment : Fragment() {
             if (state.phase.isActive) {
                 ProtocolSessionController.abortForTawnyOwl(requireContext())
             }
+        }
+        overlay.chipProtocolDayMode.setOnClickListener {
+            if (isSyncingThemeChips) return@setOnClickListener
+            mapThemeMode = NightVisionHelper.MapThemeMode.DAY
+            isSatelliteMode = false
+            syncThemeChips()
+            applyMapTheme()
+            refreshObserverMarkerIcon()
+            drawUtmGridAround(lastCenter)
+        }
+        overlay.chipProtocolNightMode.setOnClickListener {
+            if (isSyncingThemeChips) return@setOnClickListener
+            mapThemeMode = NightVisionHelper.MapThemeMode.DARK
+            isSatelliteMode = false
+            syncThemeChips()
+            applyMapTheme()
+            refreshObserverMarkerIcon()
+            drawUtmGridAround(lastCenter)
         }
         overlay.btnProtocolAddObservation.setOnClickListener {
             val state = ProtocolSessionController.state.value
@@ -997,6 +1026,13 @@ class MapFragment : Fragment() {
             isProtocolOverlayCollapsed = false
             activeOwlPickRequest = null
             lastObservedProtocolPhase = ProtocolPhase.IDLE
+            // In het Protocolscherm altijd starten in dagweergave als default
+            mapThemeMode = NightVisionHelper.MapThemeMode.DAY
+            isSatelliteMode = false
+            syncThemeChips()
+            applyMapTheme()
+            refreshObserverMarkerIcon()
+            drawUtmGridAround(lastCenter)
         }
 
         // Na Noodstop of Reeds roepend: direct naar 5 min POST_LISTEN + uillocatie-prikmodus
@@ -1626,6 +1662,8 @@ class MapFragment : Fragment() {
         overlay.tvProtocolTimerCompact.visibility =
             if (isProtocolOverlayCollapsed && state.phase.isActive) View.VISIBLE else View.GONE
 
+        overlay.btnProtocolQuickPick.visibility =
+            if (state.phase.isActive) View.VISIBLE else View.GONE
         overlay.layoutProtocolBody.visibility =
             if (isProtocolOverlayCollapsed) View.GONE else View.VISIBLE
         overlay.btnProtocolToggleCollapse.setText(
@@ -1640,9 +1678,8 @@ class MapFragment : Fragment() {
         overlay.tvProtocolVolumeWarning.visibility =
             if (state.isVolumeZeroWarning && state.phase.isPrePostListenActive) View.VISIBLE else View.GONE
 
-        val (phaseTitle, phaseDetail) = resolvePhaseTexts(state)
+        val (phaseTitle, _) = resolvePhaseTexts(state)
         overlay.tvProtocolPhaseTitle.text = phaseTitle
-        overlay.tvProtocolPhaseDetail.text = phaseDetail
 
         overlay.tvProtocolTimer.visibility =
             if (state.phase.isActive) View.VISIBLE else View.GONE
@@ -1650,8 +1687,10 @@ class MapFragment : Fragment() {
             if (state.phase.isPlayback) View.VISIBLE else View.GONE
 
         val showPlaybackControls = state.phase.isPrePostListenActive
-        overlay.layoutProtocolPlaybackControls.visibility =
+        overlay.layoutProtocolPlaybackButtons.visibility =
             if (showPlaybackControls) View.VISIBLE else View.GONE
+        overlay.layoutProtocolPlaybackControls.visibility =
+            if (state.phase.isActive) View.VISIBLE else View.GONE
         if (showPlaybackControls) {
             val canStart = state.phase == ProtocolPhase.READY || state.phase == ProtocolPhase.PAUSED
             val canPause = state.phase == ProtocolPhase.PLAYBACK
@@ -4326,6 +4365,23 @@ class MapFragment : Fragment() {
             .show()
     }
 
+    private fun showProtocolInfoPopup(
+        @androidx.annotation.StringRes titleRes: Int,
+        @androidx.annotation.StringRes messageRes: Int
+    ) {
+        val context = requireContext()
+        val view = layoutInflater.inflate(R.layout.dialog_protocol_info, null)
+        view.findViewById<android.widget.TextView>(R.id.tv_protocol_info_title).setText(titleRes)
+        view.findViewById<android.widget.TextView>(R.id.tv_protocol_info_message).setText(messageRes)
+        val dialog = AlertDialog.Builder(context)
+            .setView(view)
+            .create()
+        dialog.window?.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.TRANSPARENT))
+        view.findViewById<com.google.android.material.button.MaterialButton>(R.id.btn_protocol_info_ok)
+            .setOnClickListener { dialog.dismiss() }
+        dialog.show()
+    }
+
     private fun showVoiceInputHelp() {
         val context = requireContext()
         val instructions = android.widget.TextView(context).apply {
@@ -4355,6 +4411,8 @@ class MapFragment : Fragment() {
         binding.chipDayMode.isChecked = isDayMode && !isSatelliteMode
         binding.chipRedLight.isChecked = isRedLightMode
         binding.chipSatellite.isChecked = isSatelliteMode
+        binding.protocolOverlay.chipProtocolDayMode.isChecked = isDayMode && !isSatelliteMode
+        binding.protocolOverlay.chipProtocolNightMode.isChecked = !isDayMode && !isSatelliteMode
         isSyncingThemeChips = false
     }
 

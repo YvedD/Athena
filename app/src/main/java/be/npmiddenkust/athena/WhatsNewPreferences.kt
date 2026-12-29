@@ -64,4 +64,13 @@ object WhatsNewPreferences {
         val targetId = if (dismissed) releaseId else (releaseId - 1).coerceAtLeast(0)
         prefs.edit().putInt(KEY_LAST_DISMISSED_ID, targetId).apply()
     }
+
+    fun reset(context: Context) {
+        val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .remove(KEY_LAST_DISMISSED_ID)
+            .remove(KEY_LAST_SEEN_ID)
+            .remove(KEY_LEGACY_HIDE_WELCOME)
+            .commit()
+    }
 }

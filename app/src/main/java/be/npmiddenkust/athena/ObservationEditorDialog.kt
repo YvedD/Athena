@@ -24,16 +24,21 @@ import androidx.core.content.ContextCompat
 import be.npmiddenkust.athena.data.FieldSurveyVisitStore
 import be.npmiddenkust.athena.data.ObservationEntity
 import be.npmiddenkust.athena.data.WeatherService
+import android.view.ContextThemeWrapper
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.chip.Chip
 import com.google.android.material.chip.ChipGroup
 import com.google.android.material.switchmaterial.SwitchMaterial
+import com.google.android.material.textfield.TextInputEditText
+import com.google.android.material.textfield.TextInputLayout
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import java.util.Calendar
 
 internal object ObservationEditorDialog {
@@ -115,18 +120,34 @@ internal object ObservationEditorDialog {
                 ensureAccessibleTouchTarget(dp(44))
             }
 
-        fun field(hint: String, value: String, inputType: Int = InputType.TYPE_CLASS_TEXT) =
-            EditText(context).apply {
+        fun field(hint: String, value: String, inputType: Int = InputType.TYPE_CLASS_TEXT): EditText {
+            val themedContext = ContextThemeWrapper(context, R.style.Widget_VT5_TextInputLayout_Glass)
+            val inputLayout = TextInputLayout(themedContext).apply {
                 this.hint = hint
+                boxBackgroundMode = TextInputLayout.BOX_BACKGROUND_OUTLINE
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply {
+                    topMargin = dp(8)
+                }
+            }
+            val editText = TextInputEditText(inputLayout.context).apply {
                 setText(value)
                 setTextColor(titleColor)
                 setHintTextColor(subtitleColor)
+                textSize = 14f
+                minHeight = dp(44)
                 this.inputType = inputType
                 layoutParams = LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT
                 )
-            }.also(content::addView)
+            }
+            inputLayout.addView(editText)
+            content.addView(inputLayout)
+            return editText
+        }
 
         // Optionele protocol-metadata badge (triggerPhase + latentietijd)
         if (observation.triggerPhase.isNotBlank()) {
@@ -696,8 +717,25 @@ internal object ObservationEditorDialog {
         val moonPhase = field(context.getString(R.string.obs_editor_moon_hint), observation.moonPhase)
         val wind = field(context.getString(R.string.obs_editor_wind_hint), observation.wind)
 
+        val fetchWeatherButton = MaterialButton(
+            ContextThemeWrapper(context, R.style.Widget_VT5_Button_Outlined),
+            null,
+            0
+        ).apply {
+            text = context.getString(R.string.obs_editor_fetch_weather_button)
+            minHeight = dp(44)
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply {
+                topMargin = dp(8)
+                bottomMargin = dp(4)
+            }
+        }.also(content::addView)
+
         var fetchedWindBeaufort: Int? = observation.windBeaufort.takeIf { it >= 0 }
         var fetchedWindSpeedMs: Double? = observation.windSpeedMs.takeIf { it >= 0.0 }
+        var activeWeatherJob: Job? = null
 
         val pickLocationButton = onPickLocation?.let { pickCallback ->
             Button(context).apply {
@@ -869,75 +907,50 @@ internal object ObservationEditorDialog {
             onPickLocation?.invoke()
         }
 
-        dialog.setOnShowListener {
-            val saveButton = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
-            positiveButtonProvider = { saveButton }
-            refreshMultiSimultaneousUi()
-            saveButton.setOnClickListener {
-                if (!applyFieldsToObservation(requireRound = true)) return@setOnClickListener
-                if (onStartMultiSimultaneousPlacement != null &&
-                    selectedCount > 1 &&
-                    multiSimultaneousSwitch.isChecked
-                ) {
-                    observation.simultaneous = true
-                    dialog.dismiss()
-                    onStartMultiSimultaneousPlacement(observation, selectedCount)
-                    return@setOnClickListener
-                }
-                saveButton.isEnabled = false
-                saveStatus.text = context.getString(R.string.observation_saving_progress)
-                saveProgress = ProgressDialogHelper.show(
-                    context,
-                    context.getString(R.string.observation_saving_progress)
-                )
-                val linkedIds = selectedLinkedIds()
-                val complete: (Result<Unit>) -> Unit = { result ->
-                    if (!dialog.isShowing) {
-                        saveProgress?.dismiss()
-                    } else {
-                        saveProgress?.dismiss()
-                        saveProgress = null
-                        result.fold(
-                            onSuccess = { dialog.dismiss() },
-                            onFailure = { error ->
-                                if (error !is IllegalArgumentException) {
-                                    Log.e(TAG, "Waarneming opslaan mislukt", error)
-                                }
-                                saveButton.isEnabled = true
-                                saveStatus.text = error.message
-                                    ?.takeIf(String::isNotBlank)
-                                    ?: context.getString(R.string.obs_editor_save_failed)
-                                Toast.makeText(context, saveStatus.text, Toast.LENGTH_LONG).show()
-                            }
-                        )
-                    }
-                }
-                if (onSaveWithLinks != null) {
-                    onSaveWithLinks(observation, linkedIds, complete)
-                } else {
-                    onSave(observation, complete)
-                }
-            }
-        }
-
-        dialog.show()
-
-        // Niet-blokkerend YR.no-weer ophalen (gebruikt 30-minuten cache van WeatherService)
-        if (fetchWeatherAutomatically && observation.hasObserverCoordinates) {
+        fun startWeatherFetch(overwriteExisting: Boolean): Job {
+            activeWeatherJob?.cancel()
             weatherStatus.text = context.getString(R.string.weather_fetching_progress)
             weatherStatus.visibility = View.VISIBLE
+            fetchWeatherButton.isEnabled = false
             val appContext = context.applicationContext
-            val obsLat = observation.observerLatitude
-            val obsLon = observation.observerLongitude
-            dialogScope.launch {
+            val job = dialogScope.launch {
                 try {
-                    val weather = WeatherService.fetchSuspend(appContext, obsLat, obsLon)
+                    // Altijd eerst de actuele GPS-locatie opvragen, daarna pas terugvallen op
+                    // opgeslagen waarnemer- of kaartcoördinaten.
+                    val gpsLoc = runCatching {
+                        DeviceLocationHelper.fetchCurrentLocation(appContext, timeoutMillis = 5_000L)
+                    }.getOrNull()
+                    val (weatherLat, weatherLon) = when {
+                        gpsLoc != null -> gpsLoc.latitude to gpsLoc.longitude
+                        observation.hasObserverCoordinates ->
+                            observation.observerLatitude to observation.observerLongitude
+                        observation.hasCoordinates ->
+                            observation.latitude to observation.longitude
+                        else -> null to null
+                    }
                     if (!dialog.isShowing) return@launch
-                    if (temperature.text.isNullOrBlank()) temperature.setText(weather.temperatureC)
-                    if (precipitation.text.isNullOrBlank()) precipitation.setText(weather.precipitation)
-                    if (cloudCover.text.isNullOrBlank()) cloudCover.setText(weather.cloudCover)
-                    if (moonPhase.text.isNullOrBlank()) moonPhase.setText(weather.moonPhase)
-                    if (wind.text.isNullOrBlank()) wind.setText(weather.wind)
+                    if (weatherLat == null || weatherLon == null) {
+                        weatherStatus.text = context.getString(R.string.obs_editor_weather_no_location)
+                        return@launch
+                    }
+
+                    val weather = WeatherService.fetchSuspend(appContext, weatherLat, weatherLon)
+                    if (!dialog.isShowing) return@launch
+                    if (overwriteExisting || temperature.text.isNullOrBlank()) {
+                        temperature.setText(weather.temperatureC)
+                    }
+                    if (overwriteExisting || precipitation.text.isNullOrBlank()) {
+                        precipitation.setText(weather.precipitation)
+                    }
+                    if (overwriteExisting || cloudCover.text.isNullOrBlank()) {
+                        cloudCover.setText(weather.cloudCover)
+                    }
+                    if (overwriteExisting || moonPhase.text.isNullOrBlank()) {
+                        moonPhase.setText(weather.moonPhase)
+                    }
+                    if (overwriteExisting || wind.text.isNullOrBlank()) {
+                        wind.setText(weather.wind)
+                    }
                     if (weather.windBeaufort != null) fetchedWindBeaufort = weather.windBeaufort
                     if (weather.windSpeedMs != null) fetchedWindSpeedMs = weather.windSpeedMs
                     weatherStatus.text = context.getString(R.string.obs_editor_weather_filled)
@@ -947,6 +960,8 @@ internal object ObservationEditorDialog {
                             weather.unsuitableReason
                         )
                         weatherWarning.visibility = View.VISIBLE
+                    } else if (overwriteExisting) {
+                        weatherWarning.visibility = View.GONE
                     }
                 } catch (cancelled: CancellationException) {
                     throw cancelled
@@ -955,8 +970,95 @@ internal object ObservationEditorDialog {
                     if (dialog.isShowing) {
                         weatherStatus.text = context.getString(R.string.obs_editor_weather_failed)
                     }
+                } finally {
+                    if (dialog.isShowing) {
+                        fetchWeatherButton.isEnabled = true
+                    }
                 }
             }
+            activeWeatherJob = job
+            return job
+        }
+
+        fetchWeatherButton.setOnClickListener {
+            startWeatherFetch(overwriteExisting = true)
+        }
+
+        dialog.setOnShowListener {
+            val saveButton = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
+            positiveButtonProvider = { saveButton }
+            refreshMultiSimultaneousUi()
+            saveButton.setOnClickListener {
+                fun proceedSave() {
+                    if (!applyFieldsToObservation(requireRound = true)) {
+                        saveButton.isEnabled = true
+                        return
+                    }
+                    if (onStartMultiSimultaneousPlacement != null &&
+                        selectedCount > 1 &&
+                        multiSimultaneousSwitch.isChecked
+                    ) {
+                        observation.simultaneous = true
+                        dialog.dismiss()
+                        onStartMultiSimultaneousPlacement(observation, selectedCount)
+                        return
+                    }
+                    saveButton.isEnabled = false
+                    saveStatus.text = context.getString(R.string.observation_saving_progress)
+                    saveProgress = ProgressDialogHelper.show(
+                        context,
+                        context.getString(R.string.observation_saving_progress)
+                    )
+                    val linkedIds = selectedLinkedIds()
+                    val complete: (Result<Unit>) -> Unit = { result ->
+                        if (!dialog.isShowing) {
+                            saveProgress?.dismiss()
+                        } else {
+                            saveProgress?.dismiss()
+                            saveProgress = null
+                            result.fold(
+                                onSuccess = { dialog.dismiss() },
+                                onFailure = { error ->
+                                    if (error !is IllegalArgumentException) {
+                                        Log.e(TAG, "Waarneming opslaan mislukt", error)
+                                    }
+                                    saveButton.isEnabled = true
+                                    saveStatus.text = error.message
+                                        ?.takeIf(String::isNotBlank)
+                                        ?: context.getString(R.string.obs_editor_save_failed)
+                                    Toast.makeText(context, saveStatus.text, Toast.LENGTH_LONG).show()
+                                }
+                            )
+                        }
+                    }
+                    if (onSaveWithLinks != null) {
+                        onSaveWithLinks(observation, linkedIds, complete)
+                    } else {
+                        onSave(observation, complete)
+                    }
+                }
+
+                val pendingWeather = activeWeatherJob
+                if (pendingWeather != null && pendingWeather.isActive) {
+                    saveButton.isEnabled = false
+                    saveStatus.text = context.getString(R.string.weather_fetching_progress)
+                    dialogScope.launch {
+                        withTimeoutOrNull(4_000L) { pendingWeather.join() }
+                        if (!dialog.isShowing) return@launch
+                        saveStatus.text = ""
+                        proceedSave()
+                    }
+                } else {
+                    proceedSave()
+                }
+            }
+        }
+
+        dialog.show()
+
+        // Ad-hoc YR.no-weer ophalen (vraagt eerst actuele GPS-locatie op)
+        if (fetchWeatherAutomatically) {
+            startWeatherFetch(overwriteExisting = false)
         }
     }
 

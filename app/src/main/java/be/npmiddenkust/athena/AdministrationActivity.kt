@@ -134,6 +134,7 @@ class AdministrationActivity : AppCompatActivity() {
 
     private fun setupListeners() {
         binding.btnBack.setOnClickListener { finish() }
+        binding.btnAdminHardReset.setOnClickListener { startHardResetFlow() }
 
         binding.chipGroupRole.setOnCheckedStateChangeListener { _, checkedIds ->
             if (isBindingUi) return@setOnCheckedStateChangeListener
@@ -1829,6 +1830,111 @@ class AdministrationActivity : AppCompatActivity() {
 
                 (itemBinding.root.layoutParams as? ViewGroup.MarginLayoutParams)?.bottomMargin =
                     if (isLast) 0 else (10 * resources.displayMetrics.density).toInt()
+            }
+        }
+    }
+
+    private fun startHardResetFlow() {
+        if (isBusy) return
+        if (AthenaHardResetManager.isProtocolActive()) {
+            Toast.makeText(
+                this,
+                getString(R.string.admin_hard_reset_blocked_protocol),
+                Toast.LENGTH_LONG
+            ).show()
+            return
+        }
+        showHardResetConfirmStep(step = 1)
+    }
+
+    private fun showHardResetConfirmStep(step: Int) {
+        if (AthenaHardResetManager.isProtocolActive()) {
+            Toast.makeText(
+                this,
+                getString(R.string.admin_hard_reset_blocked_protocol),
+                Toast.LENGTH_LONG
+            ).show()
+            return
+        }
+
+        val (badgeRes, titleRes, messageRes, confirmRes) = when (step) {
+            1 -> listOf(
+                R.string.admin_hard_reset_step_1_badge,
+                R.string.admin_hard_reset_step_1_title,
+                R.string.admin_hard_reset_step_1_message,
+                R.string.admin_hard_reset_step_1_confirm
+            )
+            2 -> listOf(
+                R.string.admin_hard_reset_step_2_badge,
+                R.string.admin_hard_reset_step_2_title,
+                R.string.admin_hard_reset_step_2_message,
+                R.string.admin_hard_reset_step_2_confirm
+            )
+            else -> listOf(
+                R.string.admin_hard_reset_step_3_badge,
+                R.string.admin_hard_reset_step_3_title,
+                R.string.admin_hard_reset_step_3_message,
+                R.string.admin_hard_reset_step_3_confirm
+            )
+        }
+
+        val dialogView = layoutInflater.inflate(R.layout.dialog_hard_reset_confirm, null)
+        dialogView.findViewById<TextView>(R.id.tv_hard_reset_step_badge).setText(badgeRes)
+        dialogView.findViewById<TextView>(R.id.tv_hard_reset_title).setText(titleRes)
+        dialogView.findViewById<TextView>(R.id.tv_hard_reset_message).setText(messageRes)
+        val btnCancel = dialogView.findViewById<com.google.android.material.button.MaterialButton>(
+            R.id.btn_hard_reset_cancel
+        )
+        val btnConfirm = dialogView.findViewById<com.google.android.material.button.MaterialButton>(
+            R.id.btn_hard_reset_confirm
+        )
+        btnConfirm.setText(confirmRes)
+
+        val dialog = Dialog(this).apply {
+            setContentView(dialogView)
+            setCancelable(true)
+            window?.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT))
+            window?.setLayout(
+                (resources.displayMetrics.widthPixels * 0.92f).toInt(),
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+        }
+
+        btnCancel.setOnClickListener { dialog.dismiss() }
+        btnConfirm.setOnClickListener {
+            dialog.dismiss()
+            if (step < 3) {
+                showHardResetConfirmStep(step + 1)
+            } else {
+                executeHardResetAndRestart()
+            }
+        }
+        dialog.show()
+    }
+
+    private fun executeHardResetAndRestart() {
+        if (AthenaHardResetManager.isProtocolActive()) {
+            Toast.makeText(
+                this,
+                getString(R.string.admin_hard_reset_blocked_protocol),
+                Toast.LENGTH_LONG
+            ).show()
+            return
+        }
+        isBusy = true
+        binding.btnAdminHardReset.isEnabled = false
+        lifecycleScope.launch {
+            val success = AthenaHardResetManager.performHardReset(this@AdministrationActivity)
+            if (success) {
+                AthenaHardResetManager.restartApp(this@AdministrationActivity)
+            } else {
+                isBusy = false
+                binding.btnAdminHardReset.isEnabled = true
+                Toast.makeText(
+                    this@AdministrationActivity,
+                    getString(R.string.admin_hard_reset_blocked_protocol),
+                    Toast.LENGTH_LONG
+                ).show()
             }
         }
     }
