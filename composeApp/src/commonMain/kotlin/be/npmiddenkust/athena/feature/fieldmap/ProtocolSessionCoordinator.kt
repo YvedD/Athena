@@ -268,6 +268,11 @@ class ProtocolSessionCoordinator(
                     val anchor = resolution.anchor
                     val anchoredUtm = anchor.utmCode.ifBlank { cell.hok }
                     val anchoredQuad = anchor.quadrant.ifBlank { cell.kwadrant }
+                    val prefix = if (anchor.isPlannedStation) {
+                        "Vooraf verkend afspeelpunt gebruikt"
+                    } else {
+                        "Gekend afspeelpunt hergebruikt"
+                    }
                     ProtocolStartCheckResult.ReadyToLaunch(
                         request = PendingProtocolStart(
                             latitude = anchor.latitude,
@@ -275,7 +280,7 @@ class ProtocolSessionCoordinator(
                             utmCode = anchoredUtm,
                             quadrant = anchoredQuad,
                         ),
-                        reusedStationMessage = "Gekend afspeelpunt hergebruikt " +
+                        reusedStationMessage = "$prefix " +
                             "(UTM $anchoredUtm · kwadrant ${anchoredQuad.ifBlank { "-" }})",
                     )
                 }

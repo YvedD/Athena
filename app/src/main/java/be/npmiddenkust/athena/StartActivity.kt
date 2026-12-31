@@ -142,6 +142,7 @@ class StartActivity : AppCompatActivity() {
                     onCheckUpdatesClick = {
                         checkForAppUpdate(showUpToDate = true, promptIfAvailable = true)
                     },
+                    onScoutStationsClick = viewModel::onScoutStationsClicked,
                     onStartNavigationClick = viewModel::onStartNavigationClicked,
                     onStartProtocolClick = viewModel::onStartProtocolClicked,
                     onOpenOverviewAndObservationsClick = viewModel::onOpenOverviewAndObservationsClicked,
@@ -186,6 +187,9 @@ class StartActivity : AppCompatActivity() {
             }
             is StartUiEvent.Navigate -> {
                 when (event.destination) {
+                    StartNavigationDestination.SCOUT_STATIONS -> {
+                        startActivity(Intent(this, ScoutStationsActivity::class.java))
+                    }
                     StartNavigationDestination.ASSIGNED_ROUTE -> {
                         startActivity(Intent(this, AssignedRouteActivity::class.java))
                     }

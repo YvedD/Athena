@@ -134,6 +134,7 @@ class ProjectDataSyncManager(
             val rounds = dao.getAllSurveyRounds()
             val visits = dao.getAllFieldSurveyVisits()
             val stationVisits = dao.getAllStationVisits()
+            val plannedStations = dao.getAllPlannedStations()
             val observations = dao.getAllObservations()
             val simultaneousLinks = dao.getAllSimultaneousLinks()
             val now = Clock.System.now().toEpochMilliseconds()
@@ -146,7 +147,8 @@ class ProjectDataSyncManager(
                 observations = observations,
                 simultaneousLinks = simultaneousLinks,
                 identity = identity,
-                nowMillis = now
+                nowMillis = now,
+                plannedStations = plannedStations
             )
             if (lastWrittenToken == storageToken && lastWrittenContentHash == snapshot.contentHash) {
                 return@withContext true

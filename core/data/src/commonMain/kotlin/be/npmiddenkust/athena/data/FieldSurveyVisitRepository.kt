@@ -139,7 +139,8 @@ class FieldSurveyVisitRepository(
             utmCode = utmCode,
             quadrant = quadrant,
             stationVisits = dao.getAllStationVisits(),
-            observations = dao.getAllObservations()
+            observations = dao.getAllObservations(),
+            plannedStations = dao.getAllPlannedStations()
         )
     }
 
@@ -167,6 +168,7 @@ class FieldSurveyVisitRepository(
         val snapped = StationAnchorResolver.buildIndex(
             stationVisits = dao.getAllStationVisits(),
             observations = dao.getAllObservations(),
+            plannedStations = dao.getAllPlannedStations(),
             excludeObservationId = excludeObservationId
         ).snapStation(candidateLatitude, candidateLongitude)
         return if (snapped != null) {

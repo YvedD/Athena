@@ -119,16 +119,25 @@ class OsrmRouteService(
         connectTimeoutSeconds = 15L
     )
 ) {
-    suspend fun calculate(points: List<GeoCoordinate>, mode: RouteMode): CalculatedRoute {
+    suspend fun calculate(
+        points: List<GeoCoordinate>,
+        mode: RouteMode,
+        roundTrip: Boolean = true
+    ): CalculatedRoute {
         require(points.size >= 2) {
             "Voor een ${mode.label.lowercase()}route zijn minstens twee punten nodig."
         }
         val coordinates = points.joinToString(";") { point ->
             "${formatCoord(point.longitude)},${formatCoord(point.latitude)}"
         }
+        val tripParams = if (roundTrip) {
+            "roundtrip=true&source=first"
+        } else {
+            "roundtrip=false&source=first&destination=any"
+        }
         val url =
             "https://routing.openstreetmap.de/${mode.osrmService}/trip/v1/driving/$coordinates" +
-                "?overview=full&geometries=geojson&roundtrip=true&source=first"
+                "?overview=full&geometries=geojson&$tripParams"
 
         val response = client.get(url) {
             header(HttpHeaders.UserAgent, "Athena-KMP")

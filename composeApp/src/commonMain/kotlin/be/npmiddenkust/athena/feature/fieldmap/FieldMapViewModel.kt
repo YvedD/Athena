@@ -927,6 +927,7 @@ class FieldMapViewModel(
                     observations = snap.observations,
                     stationVisits = snap.stationVisits,
                     simultaneousLinks = snap.simultaneousLinks,
+                    plannedStations = snap.plannedStations,
                     completedQuadrants = completed,
                     currentUtmQuadrantProgress = curProg,
                     protocolQuadrantProgress = protProg,

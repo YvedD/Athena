@@ -1,6 +1,7 @@
 package be.npmiddenkust.athena.feature.fieldmap
 
 import be.npmiddenkust.athena.GeoCoordinate
+import be.npmiddenkust.athena.UtmUtil
 import be.npmiddenkust.athena.data.ObservationEntity
 import be.npmiddenkust.athena.data.SimultaneousLinkBuilder
 import be.npmiddenkust.athena.data.SimultaneousNode
@@ -292,13 +293,40 @@ object FieldMapSceneBuilder {
         locatedObservations: List<ObservationEntity>,
         isRed: Boolean,
     ): List<MapMarkerModel> = buildList {
+        val plannedKeySet = state.plannedStations.mapTo(HashSet()) { it.utmCode to it.quadrant }
+
         state.assignedQuadrantCenters.forEachIndexed { index, center ->
             if (!center.isValid) return@forEachIndexed
+            val cell = UtmUtil.cellFor(center.latitude, center.longitude)
+            val normUtm = cell?.hok?.let(StationAnchorResolver::normalizeUtm).orEmpty()
+            val normQuad = cell?.kwadrant?.let(StationAnchorResolver::normalizeQuadrant).orEmpty()
+            if ((normUtm to normQuad) in plannedKeySet) return@forEachIndexed
             add(
                 MapMarkerModel(
                     id = "assigned_quad_center_$index",
                     position = center,
                     kind = MapMarkerKind.UNVISITED_STATION,
+                    clickable = false,
+                ),
+            )
+        }
+
+        // Vooraf verkende afspeelpunten als cyaan baken (zolang er nog geen echt telbezoek binnen 75 m is)
+        state.plannedStations.forEach { planned ->
+            if (!StationAnchorResolver.isValidNonZeroCoordinate(planned.latitude, planned.longitude)) {
+                return@forEach
+            }
+            val alreadyVisitedNearby = stationIndex.findNearestWithinRadius(
+                latitude = planned.latitude,
+                longitude = planned.longitude,
+            ) != null
+            if (alreadyVisitedNearby) return@forEach
+            add(
+                MapMarkerModel(
+                    id = "planned_station_${planned.id}",
+                    position = GeoCoordinate(planned.latitude, planned.longitude),
+                    kind = MapMarkerKind.PLANNED_STATION,
+                    badgeCode = "Q${planned.quadrant}",
                     clickable = false,
                 ),
             )

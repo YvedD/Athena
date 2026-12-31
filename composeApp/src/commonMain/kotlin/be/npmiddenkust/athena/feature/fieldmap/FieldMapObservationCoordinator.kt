@@ -8,6 +8,7 @@ import be.npmiddenkust.athena.data.FieldSurveyVisitRepository
 import be.npmiddenkust.athena.data.ObservationBatchRepository
 import be.npmiddenkust.athena.data.ObservationCodes
 import be.npmiddenkust.athena.data.ObservationEntity
+import be.npmiddenkust.athena.data.PlannedStationEntity
 import be.npmiddenkust.athena.data.SimultaneousLinkEntity
 import be.npmiddenkust.athena.data.StationVisitEntity
 import be.npmiddenkust.athena.data.SurveyDao
@@ -26,6 +27,7 @@ internal data class FieldMapRoomSnapshot(
     val observations: List<ObservationEntity>,
     val stationVisits: List<StationVisitEntity>,
     val simultaneousLinks: List<SimultaneousLinkEntity>,
+    val plannedStations: List<PlannedStationEntity>,
 )
 
 internal sealed interface VoiceDraftResolution {
@@ -57,6 +59,7 @@ internal class FieldMapObservationCoordinator(
             observations = surveyDao.getAllObservations(),
             stationVisits = surveyDao.getAllStationVisits(),
             simultaneousLinks = surveyDao.getAllSimultaneousLinks(),
+            plannedStations = surveyDao.getAllPlannedStations(),
         )
     }
 

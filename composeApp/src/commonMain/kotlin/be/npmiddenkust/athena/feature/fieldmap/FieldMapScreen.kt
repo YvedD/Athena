@@ -134,6 +134,7 @@ fun FieldMapScreen(
         uiState.observations,
         uiState.simultaneousLinks,
         uiState.stationVisits,
+        uiState.plannedStations,
         uiState.assignedBlocks,
         uiState.assignedQuadrantCenters,
         uiState.homeLocation,

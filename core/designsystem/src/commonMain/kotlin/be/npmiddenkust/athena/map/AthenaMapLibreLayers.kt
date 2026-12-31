@@ -401,6 +401,21 @@ private fun AthenaPolylineLayers(
         strokeColor = const(if (isRed) Color(0xCCB84A24) else Color(0xCCB0BEC5))
         strokeWidth = const(2.0.dp)
     }
+
+    // 5. Subtiel live verkenningsspoor (breadcrumb trail)
+    val scoutTrailSrc = rememberGeoJsonSource(GeoJsonData.Features(geoJson.scoutTrailLines))
+    LineLayer(id = "athena-scout-trail-casing", source = scoutTrailSrc) {
+        color = feature["casingColor"].convertToColor(const(Color(0x66080E14)))
+        width = const(5.2.dp)
+        cap = const(LineCap.Round)
+        join = const(LineJoin.Round)
+    }
+    LineLayer(id = "athena-scout-trail-line", source = scoutTrailSrc) {
+        color = feature["color"].convertToColor(const(Color(0xCC38BDF8)))
+        width = feature["width"].asNumber(const(3.0f)).dp
+        cap = const(LineCap.Round)
+        join = const(LineJoin.Round)
+    }
 }
 
 @Composable
@@ -524,6 +539,7 @@ private fun AthenaMarkerLayers(
     isLight: Boolean,
 ) {
     val checkmarkPainter = remember { CheckmarkSdfPainter() }
+    val plannedBeaconPainter = remember { PlannedBeaconSdfPainter() }
     val homePainter = remember { HomeHouseSdfPainter() }
     val headingArrowPainter = remember { ObserverHeadingArrowSdfPainter() }
     val observerBinocularsPainter = remember(observerBitmap, isRed, isLight) {
@@ -566,6 +582,16 @@ private fun AthenaMarkerLayers(
         iconImage = image(checkmarkPainter, drawAsSdf = true)
         iconColor = const(if (isRed) Color(0xFFF5C6B8) else Color.White)
         iconSize = const(0.72f)
+        iconAllowOverlap = const(true)
+        iconIgnorePlacement = const(true)
+    }
+
+    // 4b. Doel-baken symbool op vooraf verkende afspeelpunten
+    val plannedBeaconsSrc = rememberGeoJsonSource(GeoJsonData.Features(geoJson.markerPlannedBeacons))
+    SymbolLayer(id = "athena-markers-planned-beacons", source = plannedBeaconsSrc) {
+        iconImage = image(plannedBeaconPainter, drawAsSdf = true)
+        iconColor = const(if (isRed) Color(0xFFF5C6B8) else Color(0xFF38BDF8))
+        iconSize = const(0.78f)
         iconAllowOverlap = const(true)
         iconIgnorePlacement = const(true)
     }
@@ -707,6 +733,34 @@ private class CheckmarkSdfPainter : Painter() {
             color = Color.White,
             style = Stroke(width = w * 0.18f, cap = StrokeCap.Round, join = StrokeJoin.Round),
         )
+    }
+}
+
+private class PlannedBeaconSdfPainter : Painter() {
+    override val intrinsicSize: Size = Size(22f, 22f)
+
+    override fun DrawScope.onDraw() {
+        val cx = size.width * 0.5f
+        val cy = size.height * 0.5f
+        val r = size.minDimension * 0.30f
+        val strokeW = size.minDimension * 0.10f
+        drawCircle(
+            color = Color.White,
+            radius = r,
+            center = Offset(cx, cy),
+            style = Stroke(width = strokeW),
+        )
+        drawCircle(
+            color = Color.White,
+            radius = size.minDimension * 0.10f,
+            center = Offset(cx, cy),
+        )
+        val outer = size.minDimension * 0.44f
+        val inner = r + strokeW * 0.35f
+        drawLine(Color.White, Offset(cx, cy - outer), Offset(cx, cy - inner), strokeW, StrokeCap.Round)
+        drawLine(Color.White, Offset(cx, cy + inner), Offset(cx, cy + outer), strokeW, StrokeCap.Round)
+        drawLine(Color.White, Offset(cx - outer, cy), Offset(cx - inner, cy), strokeW, StrokeCap.Round)
+        drawLine(Color.White, Offset(cx + inner, cy), Offset(cx + outer, cy), strokeW, StrokeCap.Round)
     }
 }
 

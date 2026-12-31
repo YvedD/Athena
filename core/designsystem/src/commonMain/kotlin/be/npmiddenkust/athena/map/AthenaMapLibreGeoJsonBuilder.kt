@@ -51,10 +51,12 @@ internal data class AthenaMapGeoJsonData(
     val ghostShiftLines: FeatureCollection<Geometry, JsonObject?>,
     val ghostShiftOrigins: FeatureCollection<Geometry, JsonObject?>,
     val ghostShiftLabels: FeatureCollection<Geometry, JsonObject?>,
+    val scoutTrailLines: FeatureCollection<Geometry, JsonObject?>,
     val markerGlows: FeatureCollection<Geometry, JsonObject?>,
     val markerObservationHalos: FeatureCollection<Geometry, JsonObject?>,
     val markerCircles: FeatureCollection<Geometry, JsonObject?>,
     val markerVisitedChecks: FeatureCollection<Geometry, JsonObject?>,
+    val markerPlannedBeacons: FeatureCollection<Geometry, JsonObject?>,
     val markerHomePins: FeatureCollection<Geometry, JsonObject?>,
     val markerCounts: FeatureCollection<Geometry, JsonObject?>,
     val markerBadges: FeatureCollection<Geometry, JsonObject?>,
@@ -277,6 +279,7 @@ internal object AthenaMapLibreGeoJsonBuilder {
         val ghostLineFeatures = mutableListOf<Feature<Geometry, JsonObject?>>()
         val ghostOriginFeatures = mutableListOf<Feature<Geometry, JsonObject?>>()
         val ghostLabelFeatures = mutableListOf<Feature<Geometry, JsonObject?>>()
+        val scoutTrailFeatures = mutableListOf<Feature<Geometry, JsonObject?>>()
 
         for (line in scene.polylines) {
             val validPoints = line.points.filter { it.isValid }
@@ -404,14 +407,28 @@ internal object AthenaMapLibreGeoJsonBuilder {
                         )
                     }
                 }
+
+                MapPolylineKind.SCOUT_TRAIL -> {
+                    val trailColorArgb = line.colorArgb ?: if (isRed) 0xB3D95A2BL else 0xCC38BDF8L
+                    val casingArgb = line.casingColorArgb ?: if (isRed) 0x660A0000L else 0x66080E14L
+                    scoutTrailFeatures += Feature(
+                        LineString(validPoints.map { it.toPosition() }),
+                        buildJsonObject {
+                            put("color", argbToCssRgba(trailColorArgb))
+                            put("casingColor", argbToCssRgba(casingArgb))
+                            put("width", line.strokeWidthDp.toDouble())
+                        },
+                    )
+                }
             }
         }
 
-        // 5. Markers (alle 7 MapMarkerKind-varianten)
+        // 5. Markers (alle MapMarkerKind-varianten)
         val glowFeatures = mutableListOf<Feature<Geometry, JsonObject?>>()
         val obsHaloFeatures = mutableListOf<Feature<Geometry, JsonObject?>>()
         val circleMarkerFeatures = mutableListOf<Feature<Geometry, JsonObject?>>()
         val visitedCheckFeatures = mutableListOf<Feature<Geometry, JsonObject?>>()
+        val plannedBeaconFeatures = mutableListOf<Feature<Geometry, JsonObject?>>()
         val homePinFeatures = mutableListOf<Feature<Geometry, JsonObject?>>()
         val countFeatures = mutableListOf<Feature<Geometry, JsonObject?>>()
         val badgeFeatures = mutableListOf<Feature<Geometry, JsonObject?>>()
@@ -467,6 +484,44 @@ internal object AthenaMapLibreGeoJsonBuilder {
                         strokeWidth = 1.8,
                     )
                     visitedCheckFeatures += Feature(point, null)
+                    if (marker.title.isNotBlank()) {
+                        stationLabelFeatures += Feature(
+                            point,
+                            buildJsonObject { put("label", marker.title) },
+                        )
+                    }
+                }
+
+                MapMarkerKind.PLANNED_STATION -> {
+                    val accent = marker.badgeBorderColorArgb
+                        ?: if (isRed) 0xFFD95A2BL else 0xFF38BDF8L
+                    val glowRadius = if (marker.isSelected) 20.0 else 14.5
+                    glowFeatures += markerGlowFeature(
+                        point = point,
+                        radius = glowRadius,
+                        accentArgb = accent,
+                        strokeWidth = if (marker.isSelected) 2.5 else 1.4,
+                    )
+                    val fill = marker.colorArgb ?: if (isRed) 0xE64A0E0EL else 0xE60E3B54L
+                    val radius = if (marker.isSelected) 11.0 else 9.0
+                    circleMarkerFeatures += markerCircleFeature(
+                        point = point,
+                        id = marker.id,
+                        radius = radius,
+                        fillArgb = fill,
+                        outlineArgb = accent,
+                        strokeWidth = if (marker.isSelected) 2.6 else 2.2,
+                    )
+                    plannedBeaconFeatures += Feature(point, null)
+                    if (marker.badgeCode.isNotBlank()) {
+                        badgeFeatures += Feature(
+                            point,
+                            buildJsonObject {
+                                put("label", marker.badgeCode)
+                                put("borderColor", argbToCssRgba(accent))
+                            },
+                        )
+                    }
                     if (marker.title.isNotBlank()) {
                         stationLabelFeatures += Feature(
                             point,
@@ -647,10 +702,12 @@ internal object AthenaMapLibreGeoJsonBuilder {
             ghostShiftLines = FeatureCollection(ghostLineFeatures),
             ghostShiftOrigins = FeatureCollection(ghostOriginFeatures),
             ghostShiftLabels = FeatureCollection(ghostLabelFeatures),
+            scoutTrailLines = FeatureCollection(scoutTrailFeatures),
             markerGlows = FeatureCollection(glowFeatures),
             markerObservationHalos = FeatureCollection(obsHaloFeatures),
             markerCircles = FeatureCollection(circleMarkerFeatures),
             markerVisitedChecks = FeatureCollection(visitedCheckFeatures),
+            markerPlannedBeacons = FeatureCollection(plannedBeaconFeatures),
             markerHomePins = FeatureCollection(homePinFeatures),
             markerCounts = FeatureCollection(countFeatures),
             markerBadges = FeatureCollection(badgeFeatures),

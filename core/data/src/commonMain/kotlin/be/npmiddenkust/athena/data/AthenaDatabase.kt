@@ -13,6 +13,7 @@ import androidx.room.useWriterConnection
         SurveyStationEntity::class,
         FieldSurveyVisitEntity::class,
         StationVisitEntity::class,
+        PlannedStationEntity::class,
         ObservationEntity::class,
         SimultaneousLinkEntity::class,
         CoordinatorSubmissionEntity::class,
@@ -20,7 +21,7 @@ import androidx.room.useWriterConnection
         CoordinatorStationVisitEntity::class,
         CoordinatorSimultaneousLinkEntity::class,
     ],
-    version = 7,
+    version = 8,
     exportSchema = true,
 )
 @ConstructedBy(AthenaDatabaseConstructor::class)
@@ -38,6 +39,7 @@ suspend fun AthenaDatabase.clearAllAthenaTables() {
             surveyDao().deleteAllSimultaneousLinks()
             surveyDao().deleteAllObservations()
             surveyDao().deleteAllStationVisits()
+            surveyDao().deleteAllPlannedStations()
             surveyDao().deleteAllSurveyStations()
             surveyDao().deleteAllFieldSurveyVisits()
             surveyDao().deleteAllSurveyRounds()

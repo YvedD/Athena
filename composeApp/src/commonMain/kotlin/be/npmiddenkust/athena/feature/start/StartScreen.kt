@@ -85,6 +85,7 @@ fun StartScreen(
     onOpenProtocolPdfClick: () -> Unit,
     onSettingsClick: () -> Unit,
     onCheckUpdatesClick: () -> Unit,
+    onScoutStationsClick: () -> Unit = {},
     onStartNavigationClick: () -> Unit,
     onStartProtocolClick: () -> Unit,
     onOpenOverviewAndObservationsClick: () -> Unit,
@@ -172,6 +173,7 @@ fun StartScreen(
                         uiState = uiState,
                         owlPainter = owlPainter,
                         onCheckUpdatesClick = onCheckUpdatesClick,
+                        onScoutStationsClick = onScoutStationsClick,
                         onStartNavigationClick = onStartNavigationClick,
                         onStartProtocolClick = onStartProtocolClick,
                         onOpenOverviewAndObservationsClick = onOpenOverviewAndObservationsClick,
@@ -242,6 +244,7 @@ fun StartScreen(
 
                             StartActionButtons(
                                 uiState = uiState,
+                                onScoutStationsClick = onScoutStationsClick,
                                 onStartNavigationClick = onStartNavigationClick,
                                 onStartProtocolClick = onStartProtocolClick,
                                 onOpenOverviewAndObservationsClick = onOpenOverviewAndObservationsClick,
@@ -322,7 +325,6 @@ fun StartScreen(
             releases = uiState.whatsNewReleases,
             isLatestDismissed = uiState.isLatestWhatsNewDismissed,
             onDismissedChanged = onWhatsNewDismissedChanged,
-            onOpenProtocolPdf = onOpenProtocolPdfClick,
             onDismiss = onDismissWhatsNewDialog,
         )
     }
@@ -357,6 +359,7 @@ private fun StartExpandedContent(
     uiState: StartUiState,
     owlPainter: Painter,
     onCheckUpdatesClick: () -> Unit,
+    onScoutStationsClick: () -> Unit,
     onStartNavigationClick: () -> Unit,
     onStartProtocolClick: () -> Unit,
     onOpenOverviewAndObservationsClick: () -> Unit,
@@ -443,6 +446,7 @@ private fun StartExpandedContent(
         ) {
             StartActionButtons(
                 uiState = uiState,
+                onScoutStationsClick = onScoutStationsClick,
                 onStartNavigationClick = onStartNavigationClick,
                 onStartProtocolClick = onStartProtocolClick,
                 onOpenOverviewAndObservationsClick = onOpenOverviewAndObservationsClick,
@@ -493,6 +497,7 @@ private fun StartUpdateButtonSection(
 @Composable
 private fun StartActionButtons(
     uiState: StartUiState,
+    onScoutStationsClick: () -> Unit,
     onStartNavigationClick: () -> Unit,
     onStartProtocolClick: () -> Unit,
     onOpenOverviewAndObservationsClick: () -> Unit,
@@ -500,6 +505,17 @@ private fun StartActionButtons(
     onOpenAdministrationClick: () -> Unit,
     onExitAppClick: () -> Unit,
 ) {
+    // 0. Afspeelpunten verkennen (voorbereidend plaatsbezoek, los van telrondes)
+    GlassSecondaryButton(
+        text = StartStrings.START_SCOUT_STATIONS_BUTTON,
+        onClick = onScoutStationsClick,
+        enabled = !uiState.isClosingApp,
+        minHeight = 52.dp,
+        modifier = Modifier.fillMaxWidth(),
+    )
+
+    Spacer(modifier = Modifier.height(10.dp))
+
     // 1. Start navigatie
     GlassSecondaryButton(
         text = StartStrings.START_NAVIGATION_BUTTON,
@@ -561,16 +577,17 @@ private fun StartActionButtons(
         modifier = Modifier.fillMaxWidth(),
     )
 
-    Spacer(modifier = Modifier.height(10.dp))
-
-    // 6. App afsluiten
-    GlassOutlinedButton(
-        text = uiState.exitButtonLabel,
-        onClick = onExitAppClick,
-        enabled = !uiState.isClosingApp,
-        minHeight = 52.dp,
-        modifier = Modifier.fillMaxWidth(),
-    )
+    // 6. App afsluiten (op iOS verborgen conform Apple App Store Guidelines)
+    if (uiState.isExitAppSupported) {
+        Spacer(modifier = Modifier.height(10.dp))
+        GlassOutlinedButton(
+            text = uiState.exitButtonLabel,
+            onClick = onExitAppClick,
+            enabled = !uiState.isClosingApp,
+            minHeight = 52.dp,
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
 }
 
 /**

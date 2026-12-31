@@ -5,6 +5,7 @@ import be.npmiddenkust.athena.GeoCoordinate
 import be.npmiddenkust.athena.ProtocolPhase
 import be.npmiddenkust.athena.UtmUtil
 import be.npmiddenkust.athena.data.ObservationEntity
+import be.npmiddenkust.athena.data.PlannedStationEntity
 import be.npmiddenkust.athena.data.SimultaneousLinkEntity
 import be.npmiddenkust.athena.data.StationAnchorResolver
 import be.npmiddenkust.athena.data.StationVisitEntity
@@ -52,6 +53,7 @@ data class FieldMapUiState(
     val observations: List<ObservationEntity> = emptyList(),
     val simultaneousLinks: List<SimultaneousLinkEntity> = emptyList(),
     val stationVisits: List<StationVisitEntity> = emptyList(),
+    val plannedStations: List<PlannedStationEntity> = emptyList(),
     val assignedBlocks: List<UtmUtil.AssignedBlock> = emptyList(),
     val assignedQuadrantCenters: List<GeoCoordinate> = emptyList(),
     val homeLocation: GeoCoordinate? = null,

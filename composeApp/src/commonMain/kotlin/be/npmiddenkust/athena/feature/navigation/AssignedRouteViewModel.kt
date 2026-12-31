@@ -13,6 +13,10 @@ import be.npmiddenkust.athena.OsrmRouteService
 import be.npmiddenkust.athena.ProtocolConstants
 import be.npmiddenkust.athena.RouteMode
 import be.npmiddenkust.athena.UserProfileRepository
+import be.npmiddenkust.athena.data.ObservationDataEvents
+import be.npmiddenkust.athena.data.PlannedStationEntity
+import be.npmiddenkust.athena.data.StationAnchorResolver
+import be.npmiddenkust.athena.data.SurveyDao
 import be.npmiddenkust.athena.designsystem.NightVisionMode
 import be.npmiddenkust.athena.map.AthenaMapLayer
 import be.npmiddenkust.athena.map.AthenaMapScene
@@ -61,9 +65,11 @@ data class AssignedRouteUiState(
     val isCalculatingRoute: Boolean = false,
     val externalProgressMessage: String? = null,
     val routeMode: RouteMode = RouteMode.BICYCLE,
+    val roundTrip: Boolean = false,
     val homeLocation: HomeLocation? = null,
     val blockGeometry: List<AssignedBlockGeometry> = emptyList(),
     val selectedBlockCodes: Set<String> = emptySet(),
+    val plannedStationsByBlockQuad: Map<Pair<String, Int>, PlannedStationEntity> = emptyMap(),
     val currentRoute: CalculatedRoute? = null,
     val statusMessage: String = AssignedRouteStrings.LOADING_UTM,
     val nightVisionMode: NightVisionMode = NightVisionMode.DAY,
@@ -82,6 +88,36 @@ data class AssignedRouteUiState(
 
     val selectedQuadrantCount: Int
         get() = selectedBlocks.sumOf { it.quadrantCenters.size }
+
+    val selectedPlannedStationCount: Int
+        get() = selectedBlocks.sumOf { geometry ->
+            (1..QUADRANTS_PER_UTM_BLOCK).count { q ->
+                (geometry.block.displayCode to q) in plannedStationsByBlockQuad
+            }
+        }
+
+    fun targetCoordinateFor(geometry: AssignedBlockGeometry, quadrantIndexZeroBased: Int): GeoCoordinate {
+        val q = quadrantIndexZeroBased + 1
+        val planned = plannedStationsByBlockQuad[geometry.block.displayCode to q]
+        return if (planned != null && StationAnchorResolver.isValidNonZeroCoordinate(planned.latitude, planned.longitude)) {
+            GeoCoordinate(planned.latitude, planned.longitude)
+        } else {
+            geometry.quadrantCenters[quadrantIndexZeroBased]
+        }
+    }
+
+    fun hasPlannedStationFor(geometry: AssignedBlockGeometry, quadrantIndexZeroBased: Int): Boolean =
+        (geometry.block.displayCode to (quadrantIndexZeroBased + 1)) in plannedStationsByBlockQuad
+
+    val stationSourceSummaryText: String
+        get() = when {
+            selectedQuadrantCount <= 0 -> AssignedRouteStrings.INFORMATIVE_DISCLAIMER
+            selectedPlannedStationCount == selectedQuadrantCount ->
+                "Alle $selectedQuadrantCount standplaatsen gebruiken jouw vooraf verkende afspeelpunten."
+            selectedPlannedStationCount > 0 ->
+                "$selectedPlannedStationCount van $selectedQuadrantCount standplaatsen gebruiken jouw vooraf verkende afspeelpunten; de overige zijn kwadrantcentra."
+            else -> AssignedRouteStrings.INFORMATIVE_DISCLAIMER
+        }
 
     val hasValidSelection: Boolean
         get() = selectedBlocks.isNotEmpty() &&
@@ -112,11 +148,7 @@ data class AssignedRouteUiState(
         get() = hasValidSelection && !offlineDownload.isDownloading && !isLoadingBlocks
 
     val mapLayer: AthenaMapLayer
-        get() = when (nightVisionMode) {
-            NightVisionMode.RED_LIGHT -> AthenaMapLayer.RED_LIGHT
-            NightVisionMode.DARK -> AthenaMapLayer.DARK
-            NightVisionMode.DAY -> AthenaMapLayer.TOPO
-        }
+        get() = AthenaMapLayer.TOPO
 
     fun buildMapScene(): AthenaMapScene {
         val isRed = mapLayer.isRedLight
@@ -180,7 +212,7 @@ data class AssignedRouteUiState(
                         id = "assigned_route_polyline",
                         points = route.points,
                         kind = MapPolylineKind.ROUTE,
-                        colorArgb = if (isRed) 0xFFE6D94B2BL and 0xFFFFFFFFL else 0xFF38BDF8L,
+                        colorArgb = if (isRed) 0xE6D94B2BL else 0xFF9103A9L,
                         casingColorArgb = if (isRed) 0xCC0A0000L else 0xFFFFFFFFL,
                         strokeWidthDp = 5f,
                         showDirectionArrows = true,
@@ -191,13 +223,17 @@ data class AssignedRouteUiState(
 
         val markers = buildList {
             selectedBlocks.forEach { geometry ->
-                geometry.quadrantCenters.forEachIndexed { idx, center ->
+                geometry.quadrantCenters.forEachIndexed { idx, _ ->
+                    val q = idx + 1
+                    val isPlanned = hasPlannedStationFor(geometry, idx)
+                    val targetPos = targetCoordinateFor(geometry, idx)
                     add(
                         MapMarkerModel(
-                            id = "quad_center_${geometry.block.code}_${idx + 1}",
-                            position = center,
-                            kind = MapMarkerKind.UNVISITED_STATION,
-                            colorArgb = if (isRed) 0xFFD95A2BL else 0xFF0078D2L,
+                            id = "quad_target_${geometry.block.code}_$q",
+                            position = targetPos,
+                            kind = if (isPlanned) MapMarkerKind.PLANNED_STATION else MapMarkerKind.UNVISITED_STATION,
+                            badgeCode = if (isPlanned) "Q$q" else "",
+                            colorArgb = if (isPlanned) null else if (isRed) 0xFFD95A2BL else 0xFF0078D2L,
                             clickable = false,
                         ),
                     )
@@ -275,6 +311,8 @@ object AssignedRouteStrings {
     const val TRANSPORT_LABEL = "Vervoer voor deze route"
     const val MODE_BICYCLE = "Fiets"
     const val MODE_CAR = "Auto"
+    const val ROUTE_TYPE_OPEN = "Open route"
+    const val ROUTE_TYPE_ROUND_TRIP = "Lus naar thuis"
     const val LOADING_UTM = "UTM-hokken laden…"
     const val MAP_ATTRIBUTION = "Kaartdata © OpenStreetMap-bijdragers · OpenTopoMap"
     const val START_NAVIGATION = "Start navigatie"
@@ -339,6 +377,7 @@ object AssignedRouteStrings {
 
 class AssignedRouteViewModel(
     private val userProfileRepository: UserProfileRepository,
+    private val surveyDao: SurveyDao? = null,
     private val routeService: OsrmRouteService = OsrmRouteService(),
     initialNightVisionMode: NightVisionMode = NightVisionMode.DAY,
     private val onPersistCachedRoute: suspend (List<GeoCoordinate>, RouteMode) -> Unit = { _, _ -> },
@@ -356,6 +395,33 @@ class AssignedRouteViewModel(
 
     init {
         loadAssignedBlocks()
+        observePlannedStations()
+    }
+
+    private fun observePlannedStations() {
+        val dao = surveyDao ?: return
+        viewModelScope.launch {
+            ObservationDataEvents.dataVersion.collect {
+                reloadPlannedStations(dao)
+            }
+        }
+    }
+
+    private suspend fun reloadPlannedStations(dao: SurveyDao) {
+        val map = runCatching {
+            withContext(Dispatchers.IO) {
+                dao.getAllPlannedStations().mapNotNull { station ->
+                    val normUtm = StationAnchorResolver.normalizeUtm(station.utmCode)
+                    val q = station.quadrant.trim().toIntOrNull()
+                    if (normUtm.isNotEmpty() && q != null && q in 1..4) {
+                        (normUtm to q) to station
+                    } else {
+                        null
+                    }
+                }.toMap()
+            }
+        }.getOrDefault(emptyMap())
+        _uiState.update { it.copy(plannedStationsByBlockQuad = map) }
     }
 
     fun onBackClick() {
@@ -376,6 +442,15 @@ class AssignedRouteViewModel(
         val current = _uiState.value
         if (newMode == current.routeMode) return
         _uiState.update { it.copy(routeMode = newMode) }
+        if (current.currentRoute != null && current.hasValidSelection && !current.isCalculatingRoute) {
+            calculateRoute()
+        }
+    }
+
+    fun onSelectRoundTrip(roundTrip: Boolean) {
+        val current = _uiState.value
+        if (roundTrip == current.roundTrip) return
+        _uiState.update { it.copy(roundTrip = roundTrip) }
         if (current.currentRoute != null && current.hasValidSelection && !current.isCalculatingRoute) {
             calculateRoute()
         }
@@ -562,9 +637,14 @@ class AssignedRouteViewModel(
         }
 
         val requestedMode = snapshot.routeMode
+        val requestedRoundTrip = snapshot.roundTrip
         val expectedStationCount = routeBlocks.sumOf { it.quadrantCenters.size }
-        val routePoints = listOf(GeoCoordinate(home.latitude, home.longitude)) +
-            routeBlocks.flatMap(AssignedBlockGeometry::quadrantCenters)
+        val stationTargets = routeBlocks.flatMap { geometry ->
+            geometry.quadrantCenters.indices.map { idx ->
+                snapshot.targetCoordinateFor(geometry, idx)
+            }
+        }
+        val routePoints = listOf(GeoCoordinate(home.latitude, home.longitude)) + stationTargets
 
         _uiState.update {
             it.copy(
@@ -578,7 +658,11 @@ class AssignedRouteViewModel(
             var shouldRecalculateForModeSwitch = false
             try {
                 val route = withContext(Dispatchers.IO) {
-                    val calculated = routeService.calculate(routePoints, requestedMode)
+                    val calculated = routeService.calculate(
+                        points = routePoints,
+                        mode = requestedMode,
+                        roundTrip = requestedRoundTrip,
+                    )
                     check(calculated.snappedLocations.size == expectedStationCount) {
                         "De routeplanner heeft niet voor elke standplaats een locatie teruggegeven."
                     }
@@ -586,7 +670,9 @@ class AssignedRouteViewModel(
                     calculated
                 }
 
-                if (_uiState.value.routeMode != requestedMode) {
+                if (_uiState.value.routeMode != requestedMode ||
+                    _uiState.value.roundTrip != requestedRoundTrip
+                ) {
                     shouldRecalculateForModeSwitch = true
                     return@launch
                 }
@@ -643,40 +729,50 @@ class AssignedRouteViewModel(
         state: AssignedRouteUiState,
         route: CalculatedRoute,
     ): List<NavigationTargetSpec>? {
-        val stationIdentifiers = state.selectedBlocks.flatMap { geometry ->
+        val stationDescriptors = state.selectedBlocks.flatMap { geometry ->
             geometry.quadrantCenters.indices.map { index ->
-                geometry.block.code to (index + 1)
+                val isPlanned = state.hasPlannedStationFor(geometry, index)
+                Triple(
+                    geometry.block.displayCode,
+                    index + 1,
+                    if (isPlanned) state.targetCoordinateFor(geometry, index) else null,
+                )
             }
         }
         if (route.orderedStandplaatsIndexes.isEmpty() ||
             route.orderedStandplaatsIndexes.any { it !in 1..route.snappedLocations.size } ||
-            stationIdentifiers.size != route.snappedLocations.size
+            stationDescriptors.size != route.snappedLocations.size
         ) {
             return null
         }
 
         val targets = ArrayList<NavigationTargetSpec>(route.orderedStandplaatsIndexes.size + 1)
         for (inputIndex in route.orderedStandplaatsIndexes) {
-            val pt = route.snappedLocations[inputIndex - 1]
-            val (blockCode, quadrant) = stationIdentifiers[inputIndex - 1]
+            val snappedPt = route.snappedLocations[inputIndex - 1]
+            val (blockDisplayCode, quadrant, plannedCoord) = stationDescriptors[inputIndex - 1]
+            val resolvedPt = plannedCoord ?: snappedPt
+            val baseLabel = AssignedRouteStrings.stationLabel(blockDisplayCode, quadrant)
+            val label = if (plannedCoord != null) "$baseLabel (eigen punt)" else baseLabel
             targets.add(
                 NavigationTargetSpec(
-                    latitude = pt.latitude,
-                    longitude = pt.longitude,
-                    label = AssignedRouteStrings.stationLabel(blockCode, quadrant),
+                    latitude = resolvedPt.latitude,
+                    longitude = resolvedPt.longitude,
+                    label = label,
                 ),
             )
         }
-        state.homeLocation?.let { home ->
-            targets.add(
-                NavigationTargetSpec(
-                    latitude = home.latitude,
-                    longitude = home.longitude,
-                    label = AssignedRouteStrings.HOME_LABEL,
-                ),
-            )
+        if (state.roundTrip) {
+            state.homeLocation?.let { home ->
+                targets.add(
+                    NavigationTargetSpec(
+                        latitude = home.latitude,
+                        longitude = home.longitude,
+                        label = AssignedRouteStrings.HOME_LABEL,
+                    ),
+                )
+            }
         }
-        return targets.takeIf { it.size >= 2 }
+        return targets.takeIf { it.isNotEmpty() }
     }
 
     private fun buildBoundsCamera(

@@ -4,6 +4,7 @@ import be.npmiddenkust.athena.data.AthenaDatabase
 import be.npmiddenkust.athena.data.AthenaFileStorage
 import be.npmiddenkust.athena.data.FieldSurveyVisitEntity
 import be.npmiddenkust.athena.data.ObservationEntity
+import be.npmiddenkust.athena.data.PlannedStationEntity
 import be.npmiddenkust.athena.data.SimultaneousLinkEntity
 import be.npmiddenkust.athena.data.StationVisitEntity
 import be.npmiddenkust.athena.data.SurveyNightClock
@@ -56,7 +57,8 @@ data class SurveyExportSourceData(
     val stationVisits: List<StationVisitEntity>,
     val fieldVisitsById: Map<String, FieldSurveyVisitEntity>,
     val roundsById: Map<String, SurveyRoundEntity>,
-    val simultaneousLinks: List<SimultaneousLinkEntity>
+    val simultaneousLinks: List<SimultaneousLinkEntity>,
+    val plannedStations: List<PlannedStationEntity> = emptyList()
 )
 
 data class UnifiedObservationRecord(
@@ -158,7 +160,8 @@ class SurveyExportCoordinator(
         val nullVisits = data.stationVisits.filter {
             it.outcome != StationVisitEntity.OUTCOME_OBSERVATION
         }
-        if (data.observations.isEmpty() && data.stationVisits.isEmpty()) {
+        val isGeoJsonWithPlannedOnly = format == SurveyExportFormat.GEOJSON && data.plannedStations.isNotEmpty()
+        if (data.observations.isEmpty() && data.stationVisits.isEmpty() && !isGeoJsonWithPlannedOnly) {
             return@withContext SurveyExportResult.Empty
         }
 
@@ -263,7 +266,8 @@ class SurveyExportCoordinator(
             stationVisits = dao.getAllStationVisits(),
             fieldVisitsById = dao.getAllFieldSurveyVisits().associateBy { it.id },
             roundsById = dao.getAllSurveyRounds().associateBy { it.id },
-            simultaneousLinks = dao.getAllSimultaneousLinks()
+            simultaneousLinks = dao.getAllSimultaneousLinks(),
+            plannedStations = dao.getAllPlannedStations()
         )
     }
 

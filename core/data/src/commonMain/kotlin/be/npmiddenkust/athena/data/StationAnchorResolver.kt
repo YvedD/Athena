@@ -23,6 +23,7 @@ object StationAnchorResolver {
         val quadrant: String = "",
         val timestampMillis: Long = 0L,
         val isFromStationVisit: Boolean = false,
+        val isPlannedStation: Boolean = false,
         val isInProgress: Boolean = false,
         val sourceId: String = ""
     )
@@ -32,7 +33,8 @@ object StationAnchorResolver {
         val longitude: Double,
         val utmCode: String,
         val quadrant: String,
-        val timestampMillis: Long
+        val timestampMillis: Long,
+        val isPlannedStation: Boolean = false
     )
 
     sealed class ProtocolStartResolution {
@@ -133,11 +135,14 @@ object StationAnchorResolver {
     fun buildIndex(
         stationVisits: List<StationVisitEntity>,
         observations: List<ObservationEntity>,
+        plannedStations: List<PlannedStationEntity> = emptyList(),
         excludeStationVisitId: String? = null,
         excludeObservationId: String? = null,
         radiusMeters: Double = ANCHOR_RADIUS_METERS
     ): StationIndex {
-        val candidates = ArrayList<StationCandidate>(stationVisits.size + observations.size)
+        val candidates = ArrayList<StationCandidate>(
+            stationVisits.size + observations.size + plannedStations.size
+        )
         stationVisits.forEach { visit ->
             if (visit.id == excludeStationVisitId) return@forEach
             if (!isValidNonZeroCoordinate(visit.latitude, visit.longitude)) return@forEach
@@ -149,8 +154,24 @@ object StationAnchorResolver {
                 quadrant = visit.quadrant,
                 timestampMillis = ts,
                 isFromStationVisit = true,
+                isPlannedStation = false,
                 isInProgress = visit.outcome == StationVisitEntity.OUTCOME_IN_PROGRESS,
                 sourceId = visit.id
+            )
+        }
+        plannedStations.forEach { planned ->
+            if (!isValidNonZeroCoordinate(planned.latitude, planned.longitude)) return@forEach
+            val ts = planned.updatedAtMillis.takeIf { it > 0L } ?: planned.createdAtMillis
+            candidates += StationCandidate(
+                latitude = planned.latitude,
+                longitude = planned.longitude,
+                utmCode = planned.utmCode,
+                quadrant = planned.quadrant,
+                timestampMillis = ts,
+                isFromStationVisit = false,
+                isPlannedStation = true,
+                isInProgress = false,
+                sourceId = planned.id
             )
         }
         observations.forEach { obs ->
@@ -165,6 +186,7 @@ object StationAnchorResolver {
                 quadrant = "",
                 timestampMillis = ts,
                 isFromStationVisit = false,
+                isPlannedStation = false,
                 isInProgress = false,
                 sourceId = obs.id
             )
@@ -182,8 +204,14 @@ object StationAnchorResolver {
             .filter { isValidNonZeroCoordinate(it.latitude, it.longitude) }
             .sortedWith(
                 compareBy<StationCandidate>(
-                    { !it.isFromStationVisit },
-                    { it.isInProgress },
+                    { candidate ->
+                        when {
+                            candidate.isFromStationVisit && !candidate.isInProgress -> 0
+                            candidate.isPlannedStation -> 1
+                            candidate.isFromStationVisit -> 2
+                            else -> 3
+                        }
+                    },
                     { if (it.timestampMillis > 0L) it.timestampMillis else Long.MAX_VALUE },
                     { it.sourceId }
                 )
@@ -212,7 +240,8 @@ object StationAnchorResolver {
                     longitude = candidate.longitude,
                     utmCode = normUtm,
                     quadrant = normQuad,
-                    timestampMillis = candidate.timestampMillis
+                    timestampMillis = candidate.timestampMillis,
+                    isPlannedStation = candidate.isPlannedStation
                 )
             }
         }
@@ -226,12 +255,18 @@ object StationAnchorResolver {
         quadrant: String,
         stationVisits: List<StationVisitEntity>,
         observations: List<ObservationEntity>,
+        plannedStations: List<PlannedStationEntity> = emptyList(),
         radiusMeters: Double = ANCHOR_RADIUS_METERS
     ): ProtocolStartResolution {
         if (!isValidNonZeroCoordinate(currentLatitude, currentLongitude)) {
             return ProtocolStartResolution.NewStation
         }
-        val index = buildIndex(stationVisits, observations, radiusMeters = radiusMeters)
+        val index = buildIndex(
+            stationVisits = stationVisits,
+            observations = observations,
+            plannedStations = plannedStations,
+            radiusMeters = radiusMeters
+        )
         val withinRadius = index.findNearestWithinRadius(
             latitude = currentLatitude,
             longitude = currentLongitude,

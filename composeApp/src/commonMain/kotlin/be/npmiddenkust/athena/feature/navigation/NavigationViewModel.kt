@@ -119,7 +119,7 @@ data class NavigationUiState(
             showQuadrantLabels = false,
             polylines = polylines,
             markers = markers,
-            allowRotation = false,
+            allowRotation = true,
             minZoom = 6.0,
             maxZoom = 19.0,
         )
@@ -156,6 +156,8 @@ object NavigationStrings {
     const val COMPLETED_TITLE = "Navigatie voltooid"
     const val COMPLETED_HOME = "Je bent terug bij Thuis."
     const val COMPLETED_STATUS = "Alle richtpunten van de route zijn bereikt."
+    const val COMPLETED_OPEN_ROUTE_STATUS =
+        "Alle afspeelpunten zijn bereikt. Je kan nu op eigen gelegenheid naar huis."
     const val STATION_REACHED_TITLE = "Informatief richtpunt bereikt"
     const val INFORMATIVE_WAYPOINT_REACHED_STATUS =
         "Informatief richtpunt bereikt. Kies een geschikte plek en tik op 'Navigatie afsluiten' om op het startscherm 'Start protocol' te kiezen."
@@ -279,6 +281,9 @@ class NavigationViewModel(
     private var cameraRequestCounter = 1L
     private var currentZoom = 12.0
     private var hasZoomedToLocation = false
+    private var currentMapOrientationDegrees = 0f
+    private var lastMovementLocation: GeoCoordinate? = null
+    private var hasMovementHeading = false
 
     private var currentTargetIndex = 0
     private var activeLeg: NavigationLeg? = null
@@ -353,6 +358,20 @@ class NavigationViewModel(
             locationProvider.location.collect { snapshot ->
                 if (snapshot != null) {
                     onLocationSnapshot(snapshot)
+                }
+            }
+        }
+
+        viewModelScope.launch {
+            locationProvider.headingDegrees.collect { heading ->
+                if (!hasMovementHeading && heading.isFinite()) {
+                    val orientation = headingToMapOrientation(heading)
+                    currentMapOrientationDegrees = orientation
+                    _uiState.update { state ->
+                        state.copy(
+                            camera = state.camera.copy(orientationDegrees = orientation),
+                        )
+                    }
                 }
             }
         }
@@ -474,9 +493,35 @@ class NavigationViewModel(
         locationProvider.startUpdates()
     }
 
+    private fun headingToMapOrientation(headingDegrees: Float): Float {
+        val raw = (360f - headingDegrees) % 360f
+        return if (raw < 0f) raw + 360f else raw
+    }
+
     private fun onLocationSnapshot(snapshot: DeviceLocationSnapshot) {
         val point = snapshot.coordinate
         if (!point.isValid) return
+
+        val prevMovement = lastMovementLocation
+        if (prevMovement == null) {
+            lastMovementLocation = point
+        } else if (GeoMath.distanceMeters(
+                prevMovement.latitude,
+                prevMovement.longitude,
+                point.latitude,
+                point.longitude,
+            ) >= 5.0
+        ) {
+            val movementHeading = GeoMath.bearingDegrees(
+                prevMovement.latitude,
+                prevMovement.longitude,
+                point.latitude,
+                point.longitude,
+            ).toFloat()
+            hasMovementHeading = true
+            currentMapOrientationDegrees = headingToMapOrientation(movementHeading)
+            lastMovementLocation = point
+        }
 
         val targetZoom = if (!hasZoomedToLocation) {
             hasZoomedToLocation = true
@@ -492,6 +537,7 @@ class NavigationViewModel(
                 camera = MapCameraSpec(
                     center = point,
                     zoom = targetZoom,
+                    orientationDegrees = currentMapOrientationDegrees,
                     requestId = nextReq,
                     animate = true,
                 ),
@@ -608,9 +654,17 @@ class NavigationViewModel(
         val hasNext = currentTargetIndex + 1 < targets.size
         _uiState.update {
             it.copy(
-                instructionText = NavigationStrings.STATION_REACHED_TITLE,
+                instructionText = if (hasNext) {
+                    NavigationStrings.STATION_REACHED_TITLE
+                } else {
+                    NavigationStrings.COMPLETED_TITLE
+                },
                 nextStationText = arrived.label,
-                statusText = NavigationStrings.INFORMATIVE_WAYPOINT_REACHED_STATUS,
+                statusText = if (hasNext) {
+                    NavigationStrings.INFORMATIVE_WAYPOINT_REACHED_STATUS
+                } else {
+                    NavigationStrings.COMPLETED_OPEN_ROUTE_STATUS
+                },
                 showSkipToNextButton = hasNext,
                 activeTargetPoint = GeoCoordinate(arrived.latitude, arrived.longitude),
                 routePoints = emptyList(),

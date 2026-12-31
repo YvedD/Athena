@@ -154,6 +154,27 @@ interface SurveyDao {
     @Query("SELECT * FROM observations WHERE simultaneousGroupId = :groupId ORDER BY createdAtMillis")
     suspend fun getObservationsInSimultaneousGroup(groupId: String): List<ObservationEntity>
 
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertPlannedStation(station: PlannedStationEntity)
+
+    @Query("SELECT * FROM planned_stations WHERE id = :id LIMIT 1")
+    suspend fun findPlannedStationById(id: String): PlannedStationEntity?
+
+    @Query("SELECT * FROM planned_stations WHERE utmCode = :utmCode AND quadrant = :quadrant LIMIT 1")
+    suspend fun findPlannedStationByUtmQuadrant(utmCode: String, quadrant: String): PlannedStationEntity?
+
+    @Query("SELECT * FROM planned_stations ORDER BY utmCode, quadrant")
+    suspend fun getAllPlannedStations(): List<PlannedStationEntity>
+
+    @Query("SELECT * FROM planned_stations ORDER BY utmCode, quadrant")
+    fun observeAllPlannedStations(): Flow<List<PlannedStationEntity>>
+
+    @Query("DELETE FROM planned_stations WHERE id = :id")
+    suspend fun deletePlannedStation(id: String): Int
+
+    @Query("DELETE FROM planned_stations")
+    suspend fun deleteAllPlannedStations()
+
     @Query("DELETE FROM simultaneous_links")
     suspend fun deleteAllSimultaneousLinks()
 

@@ -20,6 +20,7 @@ object StartStrings {
     const val START_SUBTITLE = "Je veldwerk, updates en instellingen op één plek."
     const val CHECK_FOR_UPDATES = "Controleer op updates"
 
+    const val START_SCOUT_STATIONS_BUTTON = "Afspeelpunten verkennen"
     const val START_NAVIGATION_BUTTON = "Start navigatie"
     const val START_PROTOCOL_BUTTON = "Start protocol"
     const val START_OPEN_OVERVIEW_AND_OBSERVATIONS = "Overzichtskaart & waarnemingen"
@@ -175,6 +176,7 @@ enum class StartStorageStatus {
  * Doelscherm bij navigatie vanaf het startscherm.
  */
 enum class StartNavigationDestination {
+    SCOUT_STATIONS,
     ASSIGNED_ROUTE,
     START_PROTOCOL,
     OVERVIEW_AND_OBSERVATIONS,
@@ -204,6 +206,7 @@ data class StartUiState(
     val storageStatus: StartStorageStatus = StartStorageStatus.UNKNOWN,
     val hasUnreadWhatsNewBadge: Boolean = false,
     val isUpdateFeatureSupported: Boolean = true,
+    val isExitAppSupported: Boolean = true,
     val hasUpdateAvailableBadge: Boolean = false,
     val updatePrompt: StartUpdatePromptInfo? = null,
     val showWelcomeDialog: Boolean = false,

@@ -33,6 +33,39 @@ data class WhatsNewRelease(
 object WhatsNewCatalog {
     val releases: List<WhatsNewRelease> = listOf(
         WhatsNewRelease(
+            id = 13,
+            versionLabel = "v2.1.0 — Afspeelpunten vooraf verkennen",
+            dateLabel = "December 2026",
+            intro = "Je kan voortaan al bij daglicht — tijdens een voorafgaand plaatsbezoek of gewoon thuis op satellietbeeld — rustig je beste afspeelpunten uitzetten en vastleggen. Zo weet je 's nachts in het donker precies waar je moet zijn, zonder dat dit al meetelt als een telronde.",
+            highlightsHeader = "Nieuw & verbeterd in deze update",
+            highlights = listOf(
+                WhatsNewItem(
+                    title = "Eigen verkenningskaart op het startscherm",
+                    description = "Via de nieuwe knop \"Afspeelpunten verkennen\" op het startscherm open je een rustige, niet-roterende kaart die altijd met het noorden bovenaan blijft staan. De kaart volgt je huidige positie, tekent subtiel je afgelegde verkenningsspoor en wisselt met één tik tussen Topografisch, Satelliet en Nachtweergave. Stop je even in een nog niet verkend kwadrant, dan licht de onderste knop vanzelf zachtjes op.",
+                    example = "Voorbeeld: je fietst of rijdt overdag langs je telhokken, ziet meteen welke weggetjes je al bekeken hebt en zet per kwadrant één vast afspeelpunt klaar — volledig los van ronde 1, 2 of 3.",
+                    badge = WhatsNewBadge.NEW
+                ),
+                WhatsNewItem(
+                    title = "Pin vastpakken, verslepen & live afstandsringen",
+                    description = "Tik onderaan op de knop (of druk ergens lang op de kaart) om een pin te plaatsen. Vóór je definitief bevestigt, kan je de pin gewoon vastpakken en vrij verslepen naar de exacte berm, inrit of boomgaard. Tijdens het slepen tilt de pin boven je vinger op zodat het grondkruisje goed zichtbaar blijft, zie je live ringen op 250 m en 500 m, krijg je een oranje seintje als je dicht bij een ander afspeelpunt komt en past het UTM-hok en kwadrant zich direct aan.",
+                    example = "Voorbeeld: ligt een groot deel van je kwadrant onder water en is de beste luisterplek net buiten je toegewezen UTM-hok? Sleep de pin gewoon naar die plek — Athena geeft een vriendelijke melding en laat je het punt toch netjes opslaan.",
+                    badge = WhatsNewBadge.NEW
+                ),
+                WhatsNewItem(
+                    title = "Automatisch gebruikt bij navigatie én tijdens het tellen",
+                    description = "Bereken je een fiets- of autoroute via \"Start navigatie\", dan stuurt Athena je voortaan rechtstreeks langs jouw vooraf verkende afspeelpunten in plaats van het midden van elk kwadrant. Op de veldkaart herken je ze als heldere blauwe bakens (tot je er echt geteld hebt, dan verschijnt het groene vinkje). Start je 's nachts binnen 75 meter van een verkend punt het protocol, dan gebruikt Athena dat vaste punt automatisch opnieuw.",
+                    example = "Voorbeeld: in het donker fiets je rechtstreeks naar de rustige standplaats die je overdag uitzocht en liggen ronde 1, 2 en 3 op precies dezelfde plek.",
+                    badge = WhatsNewBadge.IMPROVED
+                ),
+                WhatsNewItem(
+                    title = "Verkenningsoverzicht & rustiger 'Wat is nieuw?'-venster",
+                    description = "Tik bovenaan de verkenningskaart op de teller om per UTM-hok te zien welke kwadranten al verkend zijn en er met één tik naartoe te springen. Tik op een bestaand blauw baken om het te verplaatsen of te verwijderen. Daarnaast is de vaste verwijzing naar de protocol-PDF uit dit 'Wat is nieuw?'-venster weggehaald; je vindt die nog altijd terug in de welkomstgids (!).",
+                    example = "Voorbeeld: tik op \"6/12\" bovenaan om in één oogopslag te zien welke kwadranten nog openstaan en vlieg direct naar het volgende open kwadrant.",
+                    badge = WhatsNewBadge.IMPROVED
+                )
+            )
+        ),
+        WhatsNewRelease(
             id = 12,
             versionLabel = "v2.0.0 — Compact protocolscherm & kaartrotatie bevriezen",
             dateLabel = "December 2026",

@@ -30,11 +30,13 @@ class StartViewModel(
     private val whatsNewRepository: WhatsNewRepository,
     private val fileStorage: AthenaFileStorage? = null,
     isUpdateFeatureSupported: Boolean = true,
+    isExitAppSupported: Boolean = true,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(
         StartUiState(
             isUpdateFeatureSupported = isUpdateFeatureSupported,
+            isExitAppSupported = isExitAppSupported,
             whatsNewReleases = WhatsNewCatalog.releases,
         ),
     )
@@ -243,6 +245,13 @@ class StartViewModel(
     }
 
     // --- Hoofdknoppen met exacte profielcontroles uit StartActivity ---
+
+    fun onScoutStationsClicked() {
+        if (_uiState.value.isClosingApp) return
+        viewModelScope.launch {
+            _events.send(StartUiEvent.Navigate(StartNavigationDestination.SCOUT_STATIONS))
+        }
+    }
 
     fun onStartNavigationClicked() {
         if (_uiState.value.isClosingApp) return

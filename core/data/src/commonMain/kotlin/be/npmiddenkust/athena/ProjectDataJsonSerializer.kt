@@ -2,6 +2,7 @@ package be.npmiddenkust.athena
 
 import be.npmiddenkust.athena.data.FieldSurveyVisitEntity
 import be.npmiddenkust.athena.data.ObservationEntity
+import be.npmiddenkust.athena.data.PlannedStationEntity
 import be.npmiddenkust.athena.data.SimultaneousLinkEntity
 import be.npmiddenkust.athena.data.StationVisitEntity
 import be.npmiddenkust.athena.data.SurveyRoundEntity
@@ -70,7 +71,8 @@ object ProjectDataJsonSerializer {
         observations: List<ObservationEntity>,
         simultaneousLinks: List<SimultaneousLinkEntity>,
         identity: ProjectDataIdentity,
-        nowMillis: Long
+        nowMillis: Long,
+        plannedStations: List<PlannedStationEntity> = emptyList()
     ): ProjectDataSnapshot {
         val user = buildUserJson(profile)
         val survey = buildSurveyJson(
@@ -80,7 +82,8 @@ object ProjectDataJsonSerializer {
             visits = visits,
             stationVisits = stationVisits,
             observations = observations,
-            simultaneousLinks = simultaneousLinks
+            simultaneousLinks = simultaneousLinks,
+            plannedStations = plannedStations
         )
         val createdAtIso = formatIso8601Utc(identity.createdAtMillis)
         val canonicalRoot = buildJsonObject {
@@ -212,7 +215,8 @@ object ProjectDataJsonSerializer {
         visits: List<FieldSurveyVisitEntity>,
         stationVisits: List<StationVisitEntity>,
         observations: List<ObservationEntity>,
-        simultaneousLinks: List<SimultaneousLinkEntity>
+        simultaneousLinks: List<SimultaneousLinkEntity>,
+        plannedStations: List<PlannedStationEntity> = emptyList()
     ): JsonObject {
         val allAssignedBlocks = profile.assignedUtmBlocks
             .mapNotNull(UtmUtil::parseAssignedBlock)
@@ -226,6 +230,9 @@ object ProjectDataJsonSerializer {
             }
         }
         val centers = profile.assignedQuadrants.associateBy { it.blockCode to it.quadrant }
+        val plannedByDisplayQuad = plannedStations.associateBy {
+            ExchangeFilterEngine.normalizeUtmDisplayCode(it.utmCode) to it.quadrant.trim().toIntOrNull()
+        }
         val standplaatsen = profile.assignedStandplaatsen
             .filterNot { it.source == "ROUTE" }
             .associateBy { it.blockCode to it.quadrant }
@@ -235,7 +242,17 @@ object ProjectDataJsonSerializer {
                 (1..4).forEach { quadrantNumber ->
                     val key = block.code to quadrantNumber
                     val center = centers[key]
-                    val standplaats = standplaatsen[key]
+                    val plannedMatch = plannedByDisplayQuad[block.displayCode to quadrantNumber]
+                    val standplaats = plannedMatch?.let {
+                        AssignedStandplaats(
+                            blockCode = block.code,
+                            quadrant = quadrantNumber,
+                            latitude = it.latitude,
+                            longitude = it.longitude,
+                            source = it.source,
+                            updatedAtMillis = it.updatedAtMillis
+                        )
+                    } ?: standplaatsen[key]
                     add(
                         buildJsonObject {
                             put("id", "${block.code}-Q$quadrantNumber")
@@ -257,6 +274,14 @@ object ProjectDataJsonSerializer {
             }
         }
 
+        val filteredPlanned = if (utmFilter.isEmpty()) {
+            plannedStations
+        } else {
+            plannedStations.filter {
+                ExchangeFilterEngine.normalizeUtmDisplayCode(it.utmCode) in utmFilter
+            }
+        }
+
         val blockArray = buildJsonArray {
             assignedBlocks.forEach { block ->
                 add(
@@ -273,6 +298,7 @@ object ProjectDataJsonSerializer {
         return buildJsonObject {
             put("assignedUtmBlocks", blockArray)
             put("quadrants", quadrants)
+            put("plannedStations", buildJsonArray { filteredPlanned.forEach { add(plannedStationJson(it)) } })
             put("surveyRounds", buildJsonArray { rounds.forEach { add(surveyRoundJson(it)) } })
             put("fieldVisits", buildJsonArray { visits.forEach { add(fieldVisitJson(it)) } })
             put("stationVisits", buildJsonArray { stationVisits.forEach { add(stationVisitJson(it)) } })
@@ -294,6 +320,24 @@ object ProjectDataJsonSerializer {
                 buildJsonArray { simultaneousLinks.forEach { add(simultaneousLinkJson(it)) } }
             )
         }
+    }
+
+    private fun plannedStationJson(station: PlannedStationEntity): JsonObject = buildJsonObject {
+        put("id", station.id)
+        put("utmCode", station.utmCode)
+        put("quadrant", station.quadrant)
+        put("mgrs", station.mgrs)
+        put("location", coordinateJson(station.latitude, station.longitude))
+        put("source", station.source)
+        put("isFieldVerified", station.isFieldVerified)
+        if (station.gpsAccuracyMeters >= 0f) {
+            put("gpsAccuracyMeters", station.gpsAccuracyMeters.toDouble())
+        } else {
+            put("gpsAccuracyMeters", JsonNull)
+        }
+        put("displacementFromGpsMeters", station.displacementFromGpsMeters)
+        put("createdAt", formatIso8601Utc(station.createdAtMillis))
+        put("updatedAt", formatIso8601Utc(station.updatedAtMillis))
     }
 
     private fun standplaatsJson(standplaats: AssignedStandplaats): JsonObject {

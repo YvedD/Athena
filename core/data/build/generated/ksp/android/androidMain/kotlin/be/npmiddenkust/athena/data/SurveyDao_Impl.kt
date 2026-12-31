@@ -11,6 +11,7 @@ import androidx.sqlite.SQLiteStatement
 import javax.`annotation`.processing.Generated
 import kotlin.Boolean
 import kotlin.Double
+import kotlin.Float
 import kotlin.Int
 import kotlin.Long
 import kotlin.String
@@ -40,6 +41,8 @@ public class SurveyDao_Impl(
   private val __insertAdapterOfStationVisitEntity: EntityInsertAdapter<StationVisitEntity>
 
   private val __insertAdapterOfSimultaneousLinkEntity: EntityInsertAdapter<SimultaneousLinkEntity>
+
+  private val __insertAdapterOfPlannedStationEntity: EntityInsertAdapter<PlannedStationEntity>
 
   private val __updateAdapterOfSurveyRoundEntity: EntityDeleteOrUpdateAdapter<SurveyRoundEntity>
 
@@ -231,6 +234,23 @@ public class SurveyDao_Impl(
         statement.bindLong(12, entity.createdAtMillis)
       }
     }
+    this.__insertAdapterOfPlannedStationEntity = object : EntityInsertAdapter<PlannedStationEntity>() {
+      protected override fun createQuery(): String = "INSERT OR REPLACE INTO `planned_stations` (`id`,`utmCode`,`quadrant`,`latitude`,`longitude`,`mgrs`,`source`,`gpsAccuracyMeters`,`displacementFromGpsMeters`,`createdAtMillis`,`updatedAtMillis`) VALUES (?,?,?,?,?,?,?,?,?,?,?)"
+
+      protected override fun bind(statement: SQLiteStatement, entity: PlannedStationEntity) {
+        statement.bindText(1, entity.id)
+        statement.bindText(2, entity.utmCode)
+        statement.bindText(3, entity.quadrant)
+        statement.bindDouble(4, entity.latitude)
+        statement.bindDouble(5, entity.longitude)
+        statement.bindText(6, entity.mgrs)
+        statement.bindText(7, entity.source)
+        statement.bindDouble(8, entity.gpsAccuracyMeters.toDouble())
+        statement.bindDouble(9, entity.displacementFromGpsMeters)
+        statement.bindLong(10, entity.createdAtMillis)
+        statement.bindLong(11, entity.updatedAtMillis)
+      }
+    }
     this.__updateAdapterOfSurveyRoundEntity = object : EntityDeleteOrUpdateAdapter<SurveyRoundEntity>() {
       protected override fun createQuery(): String = "UPDATE OR ABORT `survey_rounds` SET `id` = ?,`surveyYear` = ?,`roundNumber` = ?,`observerName` = ?,`organization` = ?,`streetAddress` = ?,`postalCode` = ?,`municipality` = ?,`phone` = ?,`email` = ?,`coObservers` = ?,`surveyDate` = ?,`mapSheetNumber` = ?,`areaMunicipality` = ?,`temperatureC` = ?,`precipitation` = ?,`cloudCover` = ?,`moonPhase` = ?,`wind` = ?,`stationsJson` = ?,`createdAtMillis` = ?,`updatedAtMillis` = ? WHERE `id` = ?"
 
@@ -392,6 +412,10 @@ public class SurveyDao_Impl(
 
   public override suspend fun insertSimultaneousLinks(links: List<SimultaneousLinkEntity>): Unit = performSuspending(__db, false, true) { _connection ->
     __insertAdapterOfSimultaneousLinkEntity.insert(_connection, links)
+  }
+
+  public override suspend fun upsertPlannedStation(station: PlannedStationEntity): Unit = performSuspending(__db, false, true) { _connection ->
+    __insertAdapterOfPlannedStationEntity.insert(_connection, station)
   }
 
   public override suspend fun updateRound(round: SurveyRoundEntity): Int = performSuspending(__db, false, true) { _connection ->
@@ -3044,6 +3068,216 @@ public class SurveyDao_Impl(
     }
   }
 
+  public override suspend fun findPlannedStationById(id: String): PlannedStationEntity? {
+    val _sql: String = "SELECT * FROM planned_stations WHERE id = ? LIMIT 1"
+    return performSuspending(__db, true, false) { _connection ->
+      val _stmt: SQLiteStatement = _connection.prepare(_sql)
+      try {
+        var _argIndex: Int = 1
+        _stmt.bindText(_argIndex, id)
+        val _columnIndexOfId: Int = getColumnIndexOrThrow(_stmt, "id")
+        val _columnIndexOfUtmCode: Int = getColumnIndexOrThrow(_stmt, "utmCode")
+        val _columnIndexOfQuadrant: Int = getColumnIndexOrThrow(_stmt, "quadrant")
+        val _columnIndexOfLatitude: Int = getColumnIndexOrThrow(_stmt, "latitude")
+        val _columnIndexOfLongitude: Int = getColumnIndexOrThrow(_stmt, "longitude")
+        val _columnIndexOfMgrs: Int = getColumnIndexOrThrow(_stmt, "mgrs")
+        val _columnIndexOfSource: Int = getColumnIndexOrThrow(_stmt, "source")
+        val _columnIndexOfGpsAccuracyMeters: Int = getColumnIndexOrThrow(_stmt, "gpsAccuracyMeters")
+        val _columnIndexOfDisplacementFromGpsMeters: Int = getColumnIndexOrThrow(_stmt, "displacementFromGpsMeters")
+        val _columnIndexOfCreatedAtMillis: Int = getColumnIndexOrThrow(_stmt, "createdAtMillis")
+        val _columnIndexOfUpdatedAtMillis: Int = getColumnIndexOrThrow(_stmt, "updatedAtMillis")
+        val _result: PlannedStationEntity?
+        if (_stmt.step()) {
+          val _tmpId: String
+          _tmpId = _stmt.getText(_columnIndexOfId)
+          val _tmpUtmCode: String
+          _tmpUtmCode = _stmt.getText(_columnIndexOfUtmCode)
+          val _tmpQuadrant: String
+          _tmpQuadrant = _stmt.getText(_columnIndexOfQuadrant)
+          val _tmpLatitude: Double
+          _tmpLatitude = _stmt.getDouble(_columnIndexOfLatitude)
+          val _tmpLongitude: Double
+          _tmpLongitude = _stmt.getDouble(_columnIndexOfLongitude)
+          val _tmpMgrs: String
+          _tmpMgrs = _stmt.getText(_columnIndexOfMgrs)
+          val _tmpSource: String
+          _tmpSource = _stmt.getText(_columnIndexOfSource)
+          val _tmpGpsAccuracyMeters: Float
+          _tmpGpsAccuracyMeters = _stmt.getDouble(_columnIndexOfGpsAccuracyMeters).toFloat()
+          val _tmpDisplacementFromGpsMeters: Double
+          _tmpDisplacementFromGpsMeters = _stmt.getDouble(_columnIndexOfDisplacementFromGpsMeters)
+          val _tmpCreatedAtMillis: Long
+          _tmpCreatedAtMillis = _stmt.getLong(_columnIndexOfCreatedAtMillis)
+          val _tmpUpdatedAtMillis: Long
+          _tmpUpdatedAtMillis = _stmt.getLong(_columnIndexOfUpdatedAtMillis)
+          _result = PlannedStationEntity(_tmpId,_tmpUtmCode,_tmpQuadrant,_tmpLatitude,_tmpLongitude,_tmpMgrs,_tmpSource,_tmpGpsAccuracyMeters,_tmpDisplacementFromGpsMeters,_tmpCreatedAtMillis,_tmpUpdatedAtMillis)
+        } else {
+          _result = null
+        }
+        _result
+      } finally {
+        _stmt.close()
+      }
+    }
+  }
+
+  public override suspend fun findPlannedStationByUtmQuadrant(utmCode: String, quadrant: String): PlannedStationEntity? {
+    val _sql: String = "SELECT * FROM planned_stations WHERE utmCode = ? AND quadrant = ? LIMIT 1"
+    return performSuspending(__db, true, false) { _connection ->
+      val _stmt: SQLiteStatement = _connection.prepare(_sql)
+      try {
+        var _argIndex: Int = 1
+        _stmt.bindText(_argIndex, utmCode)
+        _argIndex = 2
+        _stmt.bindText(_argIndex, quadrant)
+        val _columnIndexOfId: Int = getColumnIndexOrThrow(_stmt, "id")
+        val _columnIndexOfUtmCode: Int = getColumnIndexOrThrow(_stmt, "utmCode")
+        val _columnIndexOfQuadrant: Int = getColumnIndexOrThrow(_stmt, "quadrant")
+        val _columnIndexOfLatitude: Int = getColumnIndexOrThrow(_stmt, "latitude")
+        val _columnIndexOfLongitude: Int = getColumnIndexOrThrow(_stmt, "longitude")
+        val _columnIndexOfMgrs: Int = getColumnIndexOrThrow(_stmt, "mgrs")
+        val _columnIndexOfSource: Int = getColumnIndexOrThrow(_stmt, "source")
+        val _columnIndexOfGpsAccuracyMeters: Int = getColumnIndexOrThrow(_stmt, "gpsAccuracyMeters")
+        val _columnIndexOfDisplacementFromGpsMeters: Int = getColumnIndexOrThrow(_stmt, "displacementFromGpsMeters")
+        val _columnIndexOfCreatedAtMillis: Int = getColumnIndexOrThrow(_stmt, "createdAtMillis")
+        val _columnIndexOfUpdatedAtMillis: Int = getColumnIndexOrThrow(_stmt, "updatedAtMillis")
+        val _result: PlannedStationEntity?
+        if (_stmt.step()) {
+          val _tmpId: String
+          _tmpId = _stmt.getText(_columnIndexOfId)
+          val _tmpUtmCode: String
+          _tmpUtmCode = _stmt.getText(_columnIndexOfUtmCode)
+          val _tmpQuadrant: String
+          _tmpQuadrant = _stmt.getText(_columnIndexOfQuadrant)
+          val _tmpLatitude: Double
+          _tmpLatitude = _stmt.getDouble(_columnIndexOfLatitude)
+          val _tmpLongitude: Double
+          _tmpLongitude = _stmt.getDouble(_columnIndexOfLongitude)
+          val _tmpMgrs: String
+          _tmpMgrs = _stmt.getText(_columnIndexOfMgrs)
+          val _tmpSource: String
+          _tmpSource = _stmt.getText(_columnIndexOfSource)
+          val _tmpGpsAccuracyMeters: Float
+          _tmpGpsAccuracyMeters = _stmt.getDouble(_columnIndexOfGpsAccuracyMeters).toFloat()
+          val _tmpDisplacementFromGpsMeters: Double
+          _tmpDisplacementFromGpsMeters = _stmt.getDouble(_columnIndexOfDisplacementFromGpsMeters)
+          val _tmpCreatedAtMillis: Long
+          _tmpCreatedAtMillis = _stmt.getLong(_columnIndexOfCreatedAtMillis)
+          val _tmpUpdatedAtMillis: Long
+          _tmpUpdatedAtMillis = _stmt.getLong(_columnIndexOfUpdatedAtMillis)
+          _result = PlannedStationEntity(_tmpId,_tmpUtmCode,_tmpQuadrant,_tmpLatitude,_tmpLongitude,_tmpMgrs,_tmpSource,_tmpGpsAccuracyMeters,_tmpDisplacementFromGpsMeters,_tmpCreatedAtMillis,_tmpUpdatedAtMillis)
+        } else {
+          _result = null
+        }
+        _result
+      } finally {
+        _stmt.close()
+      }
+    }
+  }
+
+  public override suspend fun getAllPlannedStations(): List<PlannedStationEntity> {
+    val _sql: String = "SELECT * FROM planned_stations ORDER BY utmCode, quadrant"
+    return performSuspending(__db, true, false) { _connection ->
+      val _stmt: SQLiteStatement = _connection.prepare(_sql)
+      try {
+        val _columnIndexOfId: Int = getColumnIndexOrThrow(_stmt, "id")
+        val _columnIndexOfUtmCode: Int = getColumnIndexOrThrow(_stmt, "utmCode")
+        val _columnIndexOfQuadrant: Int = getColumnIndexOrThrow(_stmt, "quadrant")
+        val _columnIndexOfLatitude: Int = getColumnIndexOrThrow(_stmt, "latitude")
+        val _columnIndexOfLongitude: Int = getColumnIndexOrThrow(_stmt, "longitude")
+        val _columnIndexOfMgrs: Int = getColumnIndexOrThrow(_stmt, "mgrs")
+        val _columnIndexOfSource: Int = getColumnIndexOrThrow(_stmt, "source")
+        val _columnIndexOfGpsAccuracyMeters: Int = getColumnIndexOrThrow(_stmt, "gpsAccuracyMeters")
+        val _columnIndexOfDisplacementFromGpsMeters: Int = getColumnIndexOrThrow(_stmt, "displacementFromGpsMeters")
+        val _columnIndexOfCreatedAtMillis: Int = getColumnIndexOrThrow(_stmt, "createdAtMillis")
+        val _columnIndexOfUpdatedAtMillis: Int = getColumnIndexOrThrow(_stmt, "updatedAtMillis")
+        val _result: MutableList<PlannedStationEntity> = mutableListOf()
+        while (_stmt.step()) {
+          val _item: PlannedStationEntity
+          val _tmpId: String
+          _tmpId = _stmt.getText(_columnIndexOfId)
+          val _tmpUtmCode: String
+          _tmpUtmCode = _stmt.getText(_columnIndexOfUtmCode)
+          val _tmpQuadrant: String
+          _tmpQuadrant = _stmt.getText(_columnIndexOfQuadrant)
+          val _tmpLatitude: Double
+          _tmpLatitude = _stmt.getDouble(_columnIndexOfLatitude)
+          val _tmpLongitude: Double
+          _tmpLongitude = _stmt.getDouble(_columnIndexOfLongitude)
+          val _tmpMgrs: String
+          _tmpMgrs = _stmt.getText(_columnIndexOfMgrs)
+          val _tmpSource: String
+          _tmpSource = _stmt.getText(_columnIndexOfSource)
+          val _tmpGpsAccuracyMeters: Float
+          _tmpGpsAccuracyMeters = _stmt.getDouble(_columnIndexOfGpsAccuracyMeters).toFloat()
+          val _tmpDisplacementFromGpsMeters: Double
+          _tmpDisplacementFromGpsMeters = _stmt.getDouble(_columnIndexOfDisplacementFromGpsMeters)
+          val _tmpCreatedAtMillis: Long
+          _tmpCreatedAtMillis = _stmt.getLong(_columnIndexOfCreatedAtMillis)
+          val _tmpUpdatedAtMillis: Long
+          _tmpUpdatedAtMillis = _stmt.getLong(_columnIndexOfUpdatedAtMillis)
+          _item = PlannedStationEntity(_tmpId,_tmpUtmCode,_tmpQuadrant,_tmpLatitude,_tmpLongitude,_tmpMgrs,_tmpSource,_tmpGpsAccuracyMeters,_tmpDisplacementFromGpsMeters,_tmpCreatedAtMillis,_tmpUpdatedAtMillis)
+          _result.add(_item)
+        }
+        _result
+      } finally {
+        _stmt.close()
+      }
+    }
+  }
+
+  public override fun observeAllPlannedStations(): Flow<List<PlannedStationEntity>> {
+    val _sql: String = "SELECT * FROM planned_stations ORDER BY utmCode, quadrant"
+    return createFlow(__db, false, arrayOf("planned_stations")) { _connection ->
+      val _stmt: SQLiteStatement = _connection.prepare(_sql)
+      try {
+        val _columnIndexOfId: Int = getColumnIndexOrThrow(_stmt, "id")
+        val _columnIndexOfUtmCode: Int = getColumnIndexOrThrow(_stmt, "utmCode")
+        val _columnIndexOfQuadrant: Int = getColumnIndexOrThrow(_stmt, "quadrant")
+        val _columnIndexOfLatitude: Int = getColumnIndexOrThrow(_stmt, "latitude")
+        val _columnIndexOfLongitude: Int = getColumnIndexOrThrow(_stmt, "longitude")
+        val _columnIndexOfMgrs: Int = getColumnIndexOrThrow(_stmt, "mgrs")
+        val _columnIndexOfSource: Int = getColumnIndexOrThrow(_stmt, "source")
+        val _columnIndexOfGpsAccuracyMeters: Int = getColumnIndexOrThrow(_stmt, "gpsAccuracyMeters")
+        val _columnIndexOfDisplacementFromGpsMeters: Int = getColumnIndexOrThrow(_stmt, "displacementFromGpsMeters")
+        val _columnIndexOfCreatedAtMillis: Int = getColumnIndexOrThrow(_stmt, "createdAtMillis")
+        val _columnIndexOfUpdatedAtMillis: Int = getColumnIndexOrThrow(_stmt, "updatedAtMillis")
+        val _result: MutableList<PlannedStationEntity> = mutableListOf()
+        while (_stmt.step()) {
+          val _item: PlannedStationEntity
+          val _tmpId: String
+          _tmpId = _stmt.getText(_columnIndexOfId)
+          val _tmpUtmCode: String
+          _tmpUtmCode = _stmt.getText(_columnIndexOfUtmCode)
+          val _tmpQuadrant: String
+          _tmpQuadrant = _stmt.getText(_columnIndexOfQuadrant)
+          val _tmpLatitude: Double
+          _tmpLatitude = _stmt.getDouble(_columnIndexOfLatitude)
+          val _tmpLongitude: Double
+          _tmpLongitude = _stmt.getDouble(_columnIndexOfLongitude)
+          val _tmpMgrs: String
+          _tmpMgrs = _stmt.getText(_columnIndexOfMgrs)
+          val _tmpSource: String
+          _tmpSource = _stmt.getText(_columnIndexOfSource)
+          val _tmpGpsAccuracyMeters: Float
+          _tmpGpsAccuracyMeters = _stmt.getDouble(_columnIndexOfGpsAccuracyMeters).toFloat()
+          val _tmpDisplacementFromGpsMeters: Double
+          _tmpDisplacementFromGpsMeters = _stmt.getDouble(_columnIndexOfDisplacementFromGpsMeters)
+          val _tmpCreatedAtMillis: Long
+          _tmpCreatedAtMillis = _stmt.getLong(_columnIndexOfCreatedAtMillis)
+          val _tmpUpdatedAtMillis: Long
+          _tmpUpdatedAtMillis = _stmt.getLong(_columnIndexOfUpdatedAtMillis)
+          _item = PlannedStationEntity(_tmpId,_tmpUtmCode,_tmpQuadrant,_tmpLatitude,_tmpLongitude,_tmpMgrs,_tmpSource,_tmpGpsAccuracyMeters,_tmpDisplacementFromGpsMeters,_tmpCreatedAtMillis,_tmpUpdatedAtMillis)
+          _result.add(_item)
+        }
+        _result
+      } finally {
+        _stmt.close()
+      }
+    }
+  }
+
   public override suspend fun deleteStationsForRound(roundId: String) {
     val _sql: String = "DELETE FROM survey_stations WHERE roundId = ?"
     return performSuspending(__db, false, true) { _connection ->
@@ -3111,6 +3345,33 @@ public class SurveyDao_Impl(
         _stmt.bindText(_argIndex, observationId)
         _argIndex = 2
         _stmt.bindText(_argIndex, observationId)
+        _stmt.step()
+      } finally {
+        _stmt.close()
+      }
+    }
+  }
+
+  public override suspend fun deletePlannedStation(id: String): Int {
+    val _sql: String = "DELETE FROM planned_stations WHERE id = ?"
+    return performSuspending(__db, false, true) { _connection ->
+      val _stmt: SQLiteStatement = _connection.prepare(_sql)
+      try {
+        var _argIndex: Int = 1
+        _stmt.bindText(_argIndex, id)
+        _stmt.step()
+        getTotalChangedRows(_connection)
+      } finally {
+        _stmt.close()
+      }
+    }
+  }
+
+  public override suspend fun deleteAllPlannedStations() {
+    val _sql: String = "DELETE FROM planned_stations"
+    return performSuspending(__db, false, true) { _connection ->
+      val _stmt: SQLiteStatement = _connection.prepare(_sql)
+      try {
         _stmt.step()
       } finally {
         _stmt.close()

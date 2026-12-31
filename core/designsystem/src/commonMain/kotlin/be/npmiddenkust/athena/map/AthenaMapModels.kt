@@ -1,6 +1,9 @@
 package be.npmiddenkust.athena.map
 
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.Stable
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpOffset
 import be.npmiddenkust.athena.GeoCoordinate
 
 /**
@@ -85,6 +88,9 @@ enum class MapMarkerKind {
     /** Bezochte standplaats (groene cirkel met wit vinkje `✓`, of roodlicht-variant). */
     VISITED_STATION,
 
+    /** Vooraf verkend of op kaart gepland afspeelpunt (cyaan baken met doel-symbool). */
+    PLANNED_STATION,
+
     /** Geplande of nog niet bezochte standplaats / kwadrantcentrum. */
     UNVISITED_STATION,
 
@@ -132,7 +138,10 @@ enum class MapPolylineKind {
     SIMULTANEOUS_LINK,
 
     /** Gestippelde verschuivingslijn van oude (ghost) naar nieuwe positie met meter-badge. */
-    GHOST_SHIFT
+    GHOST_SHIFT,
+
+    /** Subtiel live verkenningsspoor (breadcrumb trail) tijdens een plaatsbezoek. */
+    SCOUT_TRAIL
 }
 
 /**
@@ -217,3 +226,21 @@ data class AthenaMapScene(
     val minZoom: Double = 6.0,
     val maxZoom: Double = 19.0
 )
+
+/**
+ * Lichte, platformonafhankelijke projectie- en camera-bridge voor interactieve Compose-overlays
+ * bovenop [AthenaMapSurface] (zoals een 120 fps fysiek versleepbare pin met akoestische
+ * dekkingsringen en auto-edge-panning).
+ */
+@Stable
+interface AthenaMapProjectionBridge {
+    val isReady: Boolean
+    val viewportWidthDp: Dp
+    val viewportHeightDp: Dp
+    val zoom: Double
+
+    fun screenOffsetFromCoordinate(coordinate: GeoCoordinate): DpOffset?
+    fun coordinateFromScreenOffset(offset: DpOffset): GeoCoordinate?
+    fun metersPerDpAtLatitude(latitude: Double): Double?
+    fun panCameraByScreenDelta(deltaX: Dp, deltaY: Dp)
+}

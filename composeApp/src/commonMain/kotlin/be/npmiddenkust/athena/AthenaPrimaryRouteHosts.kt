@@ -36,14 +36,16 @@ import be.npmiddenkust.athena.feature.start.StartViewModel
 internal fun StartRouteHost(
     dependencies: AthenaAppDependencies,
     platformHost: AthenaPlatformHost,
+    sessionKey: Int = 0,
     onNavigate: (AthenaRoute) -> Unit,
 ) {
-    val viewModel = remember(dependencies) {
+    val viewModel = remember(dependencies, sessionKey) {
         StartViewModel(
             userProfileRepository = dependencies.userProfileRepository,
             whatsNewRepository = dependencies.whatsNewRepository,
             fileStorage = dependencies.fileStorage,
             isUpdateFeatureSupported = dependencies.isUpdateFeatureSupported,
+            isExitAppSupported = dependencies.isExitAppSupported,
         ).also {
             it.initialize(shouldShowDialogsOnLaunch = true, shouldOpenSettingsOnLaunch = false)
         }
@@ -55,6 +57,7 @@ internal fun StartRouteHost(
             when (event) {
                 is StartUiEvent.ShowMessage -> platformHost.showMessage(event.message, event.isLong)
                 is StartUiEvent.Navigate -> when (event.destination) {
+                    StartNavigationDestination.SCOUT_STATIONS -> onNavigate(AthenaRoute.ScoutStations)
                     StartNavigationDestination.ASSIGNED_ROUTE -> onNavigate(AthenaRoute.AssignedRoute)
                     StartNavigationDestination.START_PROTOCOL ->
                         onNavigate(AthenaRoute.FieldMap(FieldMapLaunchMode.START_PROTOCOL))
@@ -81,6 +84,7 @@ internal fun StartRouteHost(
         onOpenProtocolPdfClick = platformHost.openProtocolPdf,
         onSettingsClick = viewModel::onOpenSettingsClicked,
         onCheckUpdatesClick = platformHost.checkForUpdates,
+        onScoutStationsClick = viewModel::onScoutStationsClicked,
         onStartNavigationClick = viewModel::onStartNavigationClicked,
         onStartProtocolClick = viewModel::onStartProtocolClicked,
         onOpenOverviewAndObservationsClick = viewModel::onOpenOverviewAndObservationsClicked,
@@ -378,6 +382,14 @@ internal fun AdministrationRouteHost(
         )
     }
     val uiState by viewModel.uiState.collectAsState()
+
+    LaunchedEffect(viewModel, platformHost.importItemsFlow) {
+        platformHost.importItemsFlow?.collect { items ->
+            if (items.isNotEmpty()) {
+                viewModel.startImportQueue(items)
+            }
+        }
+    }
 
     LaunchedEffect(viewModel) {
         viewModel.events.collect { event ->

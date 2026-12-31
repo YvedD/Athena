@@ -49,9 +49,8 @@ import org.jetbrains.compose.resources.painterResource
  * - `GlassFloatingDialog` (transparant venster, `cardBg`, radius 20dp, `cyanStroke` 1.5dp, top-highlight)
  * - Header met `ic_whats_new`, titel en subtitel
  * - Donkere `GlassDropdown` voor alle release-historie (`WhatsNewCatalog.releases`) met versielabel + datum/Nieuwste versie
- * - Datum + `NIEUWSTE`-pill, menselijke intro, primaire `highlights`, optionele `earlierHighlights`
- *   met `NEW`/`IMPROVED`/`BASE`-badges en praktijkvoorbeelden (`GlassExampleCard`),
- *   gevolgd door de wetenschappelijke protocolkaart + PDF-knop
+ * - Datum + `NIEUWSTE`-pill, menselijke intro, primaire `highlights` en optionele `earlierHighlights`
+ *   met `NEW`/`IMPROVED`/`BASE`-badges en praktijkvoorbeelden (`GlassExampleCard`)
  * - Footer met *"Niet meer tonen bij opstarten"*-checkbox (≥ 44dp) en *"Begrepen"*-sluitknop (`GlassPrimaryButton`).
  */
 @Composable
@@ -59,7 +58,6 @@ fun WhatsNewDialog(
     releases: List<WhatsNewRelease> = WhatsNewCatalog.releases,
     isLatestDismissed: Boolean,
     onDismissedChanged: (Boolean) -> Unit,
-    onOpenProtocolPdf: () -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -200,13 +198,6 @@ fun WhatsNewDialog(
                     }
                 }
             }
-
-            // Wetenschappelijk referentiedocument (Verwaerde et al., 1999) + PDF-snelkoppeling
-            Spacer(modifier = Modifier.height(16.dp))
-            GlassSectionHeader(text = StartStrings.WELCOME_PROTOCOL_SECTION_HEADER)
-            Spacer(modifier = Modifier.height(10.dp))
-
-            ProtocolReferenceSubCard(onOpenProtocolPdf = onOpenProtocolPdf)
         }
 
         GlassDivider()

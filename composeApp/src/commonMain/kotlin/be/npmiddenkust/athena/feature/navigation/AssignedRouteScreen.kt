@@ -53,6 +53,7 @@ fun AssignedRouteScreen(
     uiState: AssignedRouteUiState,
     onBackClick: () -> Unit,
     onSelectRouteMode: (RouteMode) -> Unit,
+    onSelectRoundTrip: (Boolean) -> Unit,
     onToggleBlockSelection: (String) -> Unit,
     onCalculateRouteClick: () -> Unit,
     onSavePngClick: () -> Unit,
@@ -67,6 +68,7 @@ fun AssignedRouteScreen(
         uiState.mapLayer,
         uiState.blockGeometry,
         uiState.selectedBlockCodes,
+        uiState.plannedStationsByBlockQuad,
         uiState.homeLocation,
         uiState.currentRoute,
     ) {
@@ -128,15 +130,10 @@ fun AssignedRouteScreen(
 
                 Spacer(modifier = Modifier.height(8.dp))
 
-                Text(
-                    text = AssignedRouteStrings.TRANSPORT_LABEL,
-                    color = colors.subtitleText,
-                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
-                )
-
-                Spacer(modifier = Modifier.height(4.dp))
-
                 Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -149,6 +146,16 @@ fun AssignedRouteScreen(
                         text = AssignedRouteStrings.MODE_CAR,
                         selected = uiState.routeMode == RouteMode.CAR,
                         onClick = { onSelectRouteMode(RouteMode.CAR) },
+                    )
+                    GlassChip(
+                        text = AssignedRouteStrings.ROUTE_TYPE_OPEN,
+                        selected = !uiState.roundTrip,
+                        onClick = { onSelectRoundTrip(false) },
+                    )
+                    GlassChip(
+                        text = AssignedRouteStrings.ROUTE_TYPE_ROUND_TRIP,
+                        selected = uiState.roundTrip,
+                        onClick = { onSelectRoundTrip(true) },
                     )
                 }
 
@@ -185,14 +192,13 @@ fun AssignedRouteScreen(
                         color = colors.cyanBright,
                         style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
                     )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = uiState.stationSourceSummaryText,
+                        color = if (uiState.selectedPlannedStationCount > 0) colors.green else colors.subtitleText,
+                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
+                    )
                 }
-
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = AssignedRouteStrings.INFORMATIVE_DISCLAIMER,
-                    color = colors.subtitleText,
-                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
-                )
 
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(

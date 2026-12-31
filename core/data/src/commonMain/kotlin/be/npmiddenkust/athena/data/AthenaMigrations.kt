@@ -473,6 +473,33 @@ object AthenaMigrations {
         }
     }
 
+    val migration7To8: Migration = object : Migration(7, 8) {
+        override fun migrate(connection: SQLiteConnection) {
+            connection.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS planned_stations (
+                    id TEXT NOT NULL,
+                    utmCode TEXT NOT NULL,
+                    quadrant TEXT NOT NULL,
+                    latitude REAL NOT NULL,
+                    longitude REAL NOT NULL,
+                    mgrs TEXT NOT NULL,
+                    source TEXT NOT NULL,
+                    gpsAccuracyMeters REAL NOT NULL,
+                    displacementFromGpsMeters REAL NOT NULL,
+                    createdAtMillis INTEGER NOT NULL,
+                    updatedAtMillis INTEGER NOT NULL,
+                    PRIMARY KEY(id)
+                )
+                """.trimIndent()
+            )
+            connection.execSQL(
+                "CREATE UNIQUE INDEX IF NOT EXISTS index_planned_stations_utmCode_quadrant " +
+                    "ON planned_stations(utmCode, quadrant)"
+            )
+        }
+    }
+
     val all: Array<Migration> = arrayOf(
         migration1To2,
         migration2To3,
@@ -480,5 +507,6 @@ object AthenaMigrations {
         migration4To5,
         migration5To6,
         migration6To7,
+        migration7To8,
     )
 }

@@ -36,7 +36,7 @@ public class AthenaDatabase_Impl : AthenaDatabase() {
   }
 
   protected override fun createOpenDelegate(): RoomOpenDelegate {
-    val _openDelegate: RoomOpenDelegate = object : RoomOpenDelegate(7, "cb04e4ef8d407d34aa6e287ef8caa0c0", "cb101d023461c55d7878e5417ce04af1") {
+    val _openDelegate: RoomOpenDelegate = object : RoomOpenDelegate(8, "7fd2cbe8c91b07d27fe010078ea04f26", "392a32e624ccc380da5dda056652a9bf") {
       public override fun createAllTables(connection: SQLiteConnection) {
         connection.execSQL("CREATE TABLE IF NOT EXISTS `survey_rounds` (`id` TEXT NOT NULL, `surveyYear` INTEGER NOT NULL, `roundNumber` INTEGER NOT NULL, `observerName` TEXT NOT NULL, `organization` TEXT NOT NULL, `streetAddress` TEXT NOT NULL, `postalCode` TEXT NOT NULL DEFAULT '', `municipality` TEXT NOT NULL, `phone` TEXT NOT NULL, `email` TEXT NOT NULL, `coObservers` TEXT NOT NULL, `surveyDate` TEXT NOT NULL, `mapSheetNumber` TEXT NOT NULL, `areaMunicipality` TEXT NOT NULL, `temperatureC` TEXT NOT NULL, `precipitation` TEXT NOT NULL, `cloudCover` TEXT NOT NULL, `moonPhase` TEXT NOT NULL, `wind` TEXT NOT NULL, `stationsJson` TEXT NOT NULL, `createdAtMillis` INTEGER NOT NULL, `updatedAtMillis` INTEGER NOT NULL, PRIMARY KEY(`id`))")
         connection.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_survey_rounds_surveyYear_roundNumber` ON `survey_rounds` (`surveyYear`, `roundNumber`)")
@@ -49,6 +49,8 @@ public class AthenaDatabase_Impl : AthenaDatabase() {
         connection.execSQL("CREATE TABLE IF NOT EXISTS `station_visits` (`id` TEXT NOT NULL, `visitId` TEXT, `surveyYear` INTEGER NOT NULL, `roundNumber` INTEGER NOT NULL, `utmCode` TEXT NOT NULL, `quadrant` TEXT NOT NULL, `surveyDate` TEXT NOT NULL, `latitude` REAL NOT NULL, `longitude` REAL NOT NULL, `startedAtMillis` INTEGER NOT NULL, `endedAtMillis` INTEGER NOT NULL, `playbackDurationSeconds` INTEGER NOT NULL, `outcome` TEXT NOT NULL, `temperatureC` TEXT NOT NULL, `precipitation` TEXT NOT NULL, `cloudCover` TEXT NOT NULL, `wind` TEXT NOT NULL, `windBeaufort` INTEGER NOT NULL, `windSpeedMs` REAL NOT NULL, `moonPhase` TEXT NOT NULL, `notes` TEXT NOT NULL, `createdAtMillis` INTEGER NOT NULL, PRIMARY KEY(`id`), FOREIGN KEY(`visitId`) REFERENCES `field_survey_visits`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )")
         connection.execSQL("CREATE INDEX IF NOT EXISTS `index_station_visits_visitId` ON `station_visits` (`visitId`)")
         connection.execSQL("CREATE INDEX IF NOT EXISTS `index_station_visits_surveyYear_utmCode_quadrant` ON `station_visits` (`surveyYear`, `utmCode`, `quadrant`)")
+        connection.execSQL("CREATE TABLE IF NOT EXISTS `planned_stations` (`id` TEXT NOT NULL, `utmCode` TEXT NOT NULL, `quadrant` TEXT NOT NULL, `latitude` REAL NOT NULL, `longitude` REAL NOT NULL, `mgrs` TEXT NOT NULL, `source` TEXT NOT NULL, `gpsAccuracyMeters` REAL NOT NULL, `displacementFromGpsMeters` REAL NOT NULL, `createdAtMillis` INTEGER NOT NULL, `updatedAtMillis` INTEGER NOT NULL, PRIMARY KEY(`id`))")
+        connection.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_planned_stations_utmCode_quadrant` ON `planned_stations` (`utmCode`, `quadrant`)")
         connection.execSQL("CREATE TABLE IF NOT EXISTS `observations` (`id` TEXT NOT NULL, `roundId` TEXT NOT NULL, `visitId` TEXT, `roundNumber` INTEGER NOT NULL, `observationCode` TEXT NOT NULL, `observationTime` TEXT NOT NULL, `observationType` TEXT NOT NULL, `simultaneous` INTEGER NOT NULL, `directionAndDistance` TEXT NOT NULL, `hasDistance` INTEGER NOT NULL, `distanceMeters` REAL NOT NULL, `headingDegrees` REAL NOT NULL, `notes` TEXT NOT NULL, `species` TEXT NOT NULL, `stationCode` TEXT NOT NULL, `hasCoordinates` INTEGER NOT NULL, `latitude` REAL NOT NULL, `longitude` REAL NOT NULL, `hasObserverCoordinates` INTEGER NOT NULL, `observerLatitude` REAL NOT NULL, `observerLongitude` REAL NOT NULL, `utmCode` TEXT NOT NULL, `utmQuadrant` TEXT NOT NULL, `mgrs` TEXT NOT NULL, `utmEasting` REAL NOT NULL, `utmNorthing` REAL NOT NULL, `coordinateSource` TEXT NOT NULL, `temperatureC` TEXT NOT NULL, `precipitation` TEXT NOT NULL, `cloudCover` TEXT NOT NULL, `moonPhase` TEXT NOT NULL, `wind` TEXT NOT NULL, `observedAtMillis` INTEGER NOT NULL, `createdAtMillis` INTEGER NOT NULL, `stationUtmCode` TEXT NOT NULL DEFAULT '', `triggerPhase` TEXT NOT NULL DEFAULT '', `responseLatencySeconds` INTEGER NOT NULL DEFAULT -1, `behaviorType` TEXT NOT NULL DEFAULT '', `individualCount` INTEGER NOT NULL DEFAULT 1, `simultaneousGroupId` TEXT NOT NULL DEFAULT '', `windBeaufort` INTEGER NOT NULL DEFAULT -1, `windSpeedMs` REAL NOT NULL DEFAULT -1.0, PRIMARY KEY(`id`), FOREIGN KEY(`roundId`) REFERENCES `survey_rounds`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`visitId`) REFERENCES `field_survey_visits`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )")
         connection.execSQL("CREATE INDEX IF NOT EXISTS `index_observations_roundId` ON `observations` (`roundId`)")
         connection.execSQL("CREATE INDEX IF NOT EXISTS `index_observations_createdAtMillis` ON `observations` (`createdAtMillis`)")
@@ -73,7 +75,7 @@ public class AthenaDatabase_Impl : AthenaDatabase() {
         connection.execSQL("CREATE INDEX IF NOT EXISTS `index_coordinator_simultaneous_links_observerKey` ON `coordinator_simultaneous_links` (`observerKey`)")
         connection.execSQL("CREATE INDEX IF NOT EXISTS `index_coordinator_simultaneous_links_simultaneousGroupId` ON `coordinator_simultaneous_links` (`simultaneousGroupId`)")
         connection.execSQL("CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)")
-        connection.execSQL("INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'cb04e4ef8d407d34aa6e287ef8caa0c0')")
+        connection.execSQL("INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '7fd2cbe8c91b07d27fe010078ea04f26')")
       }
 
       public override fun dropAllTables(connection: SQLiteConnection) {
@@ -81,6 +83,7 @@ public class AthenaDatabase_Impl : AthenaDatabase() {
         connection.execSQL("DROP TABLE IF EXISTS `survey_stations`")
         connection.execSQL("DROP TABLE IF EXISTS `field_survey_visits`")
         connection.execSQL("DROP TABLE IF EXISTS `station_visits`")
+        connection.execSQL("DROP TABLE IF EXISTS `planned_stations`")
         connection.execSQL("DROP TABLE IF EXISTS `observations`")
         connection.execSQL("DROP TABLE IF EXISTS `simultaneous_links`")
         connection.execSQL("DROP TABLE IF EXISTS `coordinator_submissions`")
@@ -239,6 +242,32 @@ public class AthenaDatabase_Impl : AthenaDatabase() {
               |
               | Found:
               |""".trimMargin() + _existingStationVisits)
+        }
+        val _columnsPlannedStations: MutableMap<String, TableInfo.Column> = mutableMapOf()
+        _columnsPlannedStations.put("id", TableInfo.Column("id", "TEXT", true, 1, null, TableInfo.CREATED_FROM_ENTITY))
+        _columnsPlannedStations.put("utmCode", TableInfo.Column("utmCode", "TEXT", true, 0, null, TableInfo.CREATED_FROM_ENTITY))
+        _columnsPlannedStations.put("quadrant", TableInfo.Column("quadrant", "TEXT", true, 0, null, TableInfo.CREATED_FROM_ENTITY))
+        _columnsPlannedStations.put("latitude", TableInfo.Column("latitude", "REAL", true, 0, null, TableInfo.CREATED_FROM_ENTITY))
+        _columnsPlannedStations.put("longitude", TableInfo.Column("longitude", "REAL", true, 0, null, TableInfo.CREATED_FROM_ENTITY))
+        _columnsPlannedStations.put("mgrs", TableInfo.Column("mgrs", "TEXT", true, 0, null, TableInfo.CREATED_FROM_ENTITY))
+        _columnsPlannedStations.put("source", TableInfo.Column("source", "TEXT", true, 0, null, TableInfo.CREATED_FROM_ENTITY))
+        _columnsPlannedStations.put("gpsAccuracyMeters", TableInfo.Column("gpsAccuracyMeters", "REAL", true, 0, null, TableInfo.CREATED_FROM_ENTITY))
+        _columnsPlannedStations.put("displacementFromGpsMeters", TableInfo.Column("displacementFromGpsMeters", "REAL", true, 0, null, TableInfo.CREATED_FROM_ENTITY))
+        _columnsPlannedStations.put("createdAtMillis", TableInfo.Column("createdAtMillis", "INTEGER", true, 0, null, TableInfo.CREATED_FROM_ENTITY))
+        _columnsPlannedStations.put("updatedAtMillis", TableInfo.Column("updatedAtMillis", "INTEGER", true, 0, null, TableInfo.CREATED_FROM_ENTITY))
+        val _foreignKeysPlannedStations: MutableSet<TableInfo.ForeignKey> = mutableSetOf()
+        val _indicesPlannedStations: MutableSet<TableInfo.Index> = mutableSetOf()
+        _indicesPlannedStations.add(TableInfo.Index("index_planned_stations_utmCode_quadrant", true, listOf("utmCode", "quadrant"), listOf("ASC", "ASC")))
+        val _infoPlannedStations: TableInfo = TableInfo("planned_stations", _columnsPlannedStations, _foreignKeysPlannedStations, _indicesPlannedStations)
+        val _existingPlannedStations: TableInfo = read(connection, "planned_stations")
+        if (!_infoPlannedStations.equals(_existingPlannedStations)) {
+          return RoomOpenDelegate.ValidationResult(false, """
+              |planned_stations(be.npmiddenkust.athena.data.PlannedStationEntity).
+              | Expected:
+              |""".trimMargin() + _infoPlannedStations + """
+              |
+              | Found:
+              |""".trimMargin() + _existingPlannedStations)
         }
         val _columnsObservations: MutableMap<String, TableInfo.Column> = mutableMapOf()
         _columnsObservations.put("id", TableInfo.Column("id", "TEXT", true, 1, null, TableInfo.CREATED_FROM_ENTITY))
@@ -500,11 +529,11 @@ public class AthenaDatabase_Impl : AthenaDatabase() {
   protected override fun createInvalidationTracker(): InvalidationTracker {
     val _shadowTablesMap: MutableMap<String, String> = mutableMapOf()
     val _viewTables: MutableMap<String, Set<String>> = mutableMapOf()
-    return InvalidationTracker(this, _shadowTablesMap, _viewTables, "survey_rounds", "survey_stations", "field_survey_visits", "station_visits", "observations", "simultaneous_links", "coordinator_submissions", "coordinator_observations", "coordinator_station_visits", "coordinator_simultaneous_links")
+    return InvalidationTracker(this, _shadowTablesMap, _viewTables, "survey_rounds", "survey_stations", "field_survey_visits", "station_visits", "planned_stations", "observations", "simultaneous_links", "coordinator_submissions", "coordinator_observations", "coordinator_station_visits", "coordinator_simultaneous_links")
   }
 
   public override fun clearAllTables() {
-    super.performClear(true, "survey_rounds", "survey_stations", "field_survey_visits", "station_visits", "observations", "simultaneous_links", "coordinator_submissions", "coordinator_observations", "coordinator_station_visits", "coordinator_simultaneous_links")
+    super.performClear(true, "survey_rounds", "survey_stations", "field_survey_visits", "station_visits", "planned_stations", "observations", "simultaneous_links", "coordinator_submissions", "coordinator_observations", "coordinator_station_visits", "coordinator_simultaneous_links")
   }
 
   protected override fun getRequiredTypeConverterClasses(): Map<KClass<*>, List<KClass<*>>> {

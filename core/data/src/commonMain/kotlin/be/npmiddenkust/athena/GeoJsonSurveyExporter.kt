@@ -63,6 +63,30 @@ object GeoJsonSurveyExporter {
             )
         }
 
+        // 1b. Point-features voor vooraf verkende afspeelpunten (los van telrondes)
+        data.plannedStations.forEach { planned ->
+            if (!CsvSurveyExporter.isValidNonZeroCoord(planned.latitude, planned.longitude)) return@forEach
+            val properties = buildJsonObject {
+                put("type", "planned_station")
+                put("id", planned.id)
+                put("utm_hok", planned.utmCode)
+                put("kwadrant", planned.quadrant)
+                put("mgrs", planned.mgrs)
+                put("bron", planned.source)
+                put("ter_plaatse_geverifieerd", planned.isFieldVerified)
+                if (planned.gpsAccuracyMeters >= 0f) {
+                    put("gps_nauwkeurigheid_m", planned.gpsAccuracyMeters.toDouble())
+                } else {
+                    put("gps_nauwkeurigheid_m", JsonNull)
+                }
+                put("verschuiving_vanaf_gps_m", planned.displacementFromGpsMeters)
+            }
+            features += geoJsonFeature(
+                geometry = geoJsonPointGeometry(planned.longitude, planned.latitude),
+                properties = properties
+            )
+        }
+
         // 2. Point-features voor elke waargenomen uil + 3. LineString-features voor richtingspijlen
         data.observations.forEach { obs ->
             if (!obs.hasCoordinates || !CsvSurveyExporter.isValidCoord(obs.latitude, obs.longitude)) return@forEach

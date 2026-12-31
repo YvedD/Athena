@@ -12,12 +12,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import be.npmiddenkust.athena.GeoCoordinate
 import be.npmiddenkust.athena.designsystem.GlassBackdrops
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
@@ -60,12 +63,15 @@ fun AthenaMapSurface(
     onCameraChanged: (GeoCoordinate, Double, BoundingBoxData) -> Unit = { _, _, _ -> },
     modifier: Modifier = Modifier,
     onMarkerClick: (MapMarkerModel) -> Unit = {},
+    onUserMapGesture: () -> Unit = {},
+    overlayContent: @Composable (AthenaMapProjectionBridge) -> Unit = {},
 ) {
     val density = LocalDensity.current
     val currentOnTap by rememberUpdatedState(onTap)
     val currentOnLongPress by rememberUpdatedState(onLongPress)
     val currentOnCameraChanged by rememberUpdatedState(onCameraChanged)
     val currentOnMarkerClick by rememberUpdatedState(onMarkerClick)
+    val currentOnUserMapGesture by rememberUpdatedState(onUserMapGesture)
 
     val observerBitmap = imageResource(GlassBackdrops.BirdHide)
     val geoJson = remember(scene) { AthenaMapLibreGeoJsonBuilder.build(scene) }
@@ -204,6 +210,16 @@ fun AthenaMapSurface(
             }
     }
 
+    // 4b. Gebruikersgebaar detecteren (bv. om GPS auto-follow los te koppelen bij handmatig pannen)
+    LaunchedEffect(mapState) {
+        snapshotFlow { mapState.cameraMotion.gestureInProgress }
+            .distinctUntilChanged()
+            .filter { it }
+            .collect {
+                currentOnUserMapGesture()
+            }
+    }
+
     val cameraConstraints = remember(scene.minZoom, scene.maxZoom, scene.allowRotation) {
         CameraConstraints {
             minZoom = scene.minZoom
@@ -268,6 +284,49 @@ fun AthenaMapSurface(
         }
     }
 
+    val viewport = mapState.viewport
+    val projectionBridge = remember(viewport, mapState) {
+        object : AthenaMapProjectionBridge {
+            override val isReady: Boolean
+                get() = viewport != null
+
+            override val viewportWidthDp: Dp
+                get() = viewport?.size?.width ?: 0.dp
+
+            override val viewportHeightDp: Dp
+                get() = viewport?.size?.height ?: 0.dp
+
+            override val zoom: Double
+                get() = viewport?.cameraPosition?.zoom ?: camera.zoom
+
+            override fun screenOffsetFromCoordinate(coordinate: GeoCoordinate): DpOffset? {
+                if (!coordinate.isValid) return null
+                return viewport?.screenLocationFromPosition(
+                    Position(longitude = coordinate.longitude, latitude = coordinate.latitude),
+                )
+            }
+
+            override fun coordinateFromScreenOffset(offset: DpOffset): GeoCoordinate? {
+                val pos = viewport?.positionFromScreenLocation(offset) ?: return null
+                val coord = GeoCoordinate(latitude = pos.latitude, longitude = pos.longitude)
+                return coord.takeIf { it.isValid }
+            }
+
+            override fun metersPerDpAtLatitude(latitude: Double): Double? =
+                viewport?.metersPerDpAtLatitude(latitude)
+
+            override fun panCameraByScreenDelta(deltaX: Dp, deltaY: Dp) {
+                val vp = mapState.viewport ?: return
+                val targetScreen = DpOffset(
+                    x = vp.size.width / 2f + deltaX,
+                    y = vp.size.height / 2f + deltaY,
+                )
+                val targetPos = vp.positionFromScreenLocation(targetScreen) ?: return
+                mapState.moveCamera(CameraUpdate(center = targetPos))
+            }
+        }
+    }
+
     Box(modifier = modifier.fillMaxSize()) {
         MaplibreMap(
             modifier = Modifier.fillMaxSize(),
@@ -280,6 +339,8 @@ fun AthenaMapSurface(
                 include(MapOverlay.AttributionOnly)
             },
         )
+
+        overlayContent(projectionBridge)
     }
 }
 

@@ -18,6 +18,7 @@ import androidx.compose.runtime.getValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
+import be.npmiddenkust.athena.data.SurveyDatabaseProvider
 import be.npmiddenkust.athena.designsystem.AthenaGlassTheme
 import be.npmiddenkust.athena.designsystem.NightVisionMode
 import be.npmiddenkust.athena.feature.navigation.AssignedRouteEvent
@@ -44,6 +45,7 @@ class AssignedRouteActivity : AppCompatActivity() {
                 val appContext = applicationContext
                 return AssignedRouteViewModel(
                     userProfileRepository = UserProfileStore.repository(appContext),
+                    surveyDao = SurveyDatabaseProvider.database(appContext).surveyDao(),
                     initialNightVisionMode = initialMode,
                     onPersistCachedRoute = { points, mode ->
                         OfflineMapCacheManager.saveCachedRoutePolyline(
@@ -86,6 +88,7 @@ class AssignedRouteActivity : AppCompatActivity() {
                     uiState = uiState,
                     onBackClick = viewModel::onBackClick,
                     onSelectRouteMode = viewModel::onSelectRouteMode,
+                    onSelectRoundTrip = viewModel::onSelectRoundTrip,
                     onToggleBlockSelection = viewModel::onToggleBlockSelection,
                     onCalculateRouteClick = viewModel::onCalculateRouteClick,
                     onSavePngClick = viewModel::onSavePngClick,

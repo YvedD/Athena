@@ -6,6 +6,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import be.npmiddenkust.athena.designsystem.NightVisionMode
 import be.npmiddenkust.athena.feature.navigation.AssignedRouteEvent
 import be.npmiddenkust.athena.feature.navigation.AssignedRouteScreen
@@ -18,6 +20,9 @@ import be.npmiddenkust.athena.feature.reposition.RepositionBaseMapLayer
 import be.npmiddenkust.athena.feature.reposition.RepositionMapScreen
 import be.npmiddenkust.athena.feature.reposition.RepositionUiEvent
 import be.npmiddenkust.athena.feature.reposition.RepositionViewModel
+import be.npmiddenkust.athena.feature.scout.ScoutStationsScreen
+import be.npmiddenkust.athena.feature.scout.ScoutStationsViewModel
+import be.npmiddenkust.athena.feature.scout.ScoutUiEvent
 import be.npmiddenkust.athena.feature.settings.HomeLocationPickerEvent
 import be.npmiddenkust.athena.feature.settings.HomeLocationPickerScreen
 import be.npmiddenkust.athena.feature.settings.HomeLocationPickerViewModel
@@ -105,6 +110,7 @@ internal fun AssignedRouteHost(
     val viewModel = remember(dependencies) {
         AssignedRouteViewModel(
             userProfileRepository = dependencies.userProfileRepository,
+            surveyDao = dependencies.surveyDao,
             initialNightVisionMode = activeNightVisionMode,
             onPersistCachedRoute = platformHost.persistCachedRoute,
         )
@@ -129,12 +135,93 @@ internal fun AssignedRouteHost(
         uiState = uiState,
         onBackClick = viewModel::onBackClick,
         onSelectRouteMode = viewModel::onSelectRouteMode,
+        onSelectRoundTrip = viewModel::onSelectRoundTrip,
         onToggleBlockSelection = viewModel::onToggleBlockSelection,
         onCalculateRouteClick = viewModel::onCalculateRouteClick,
         onSavePngClick = viewModel::onSavePngClick,
         onStartNavigationClick = viewModel::onStartNavigationClick,
         onCacheOfflineMapClick = viewModel::onCacheOfflineMapClick,
         onCancelOfflineDownloadClick = viewModel::onCancelOfflineDownloadClick,
+    )
+}
+
+@Composable
+internal fun ScoutStationsRouteHost(
+    dependencies: AthenaAppDependencies,
+    platformHost: AthenaPlatformHost,
+    activeNightVisionMode: NightVisionMode,
+    onBack: () -> Unit,
+) {
+    val plannedRepo = dependencies.plannedStationRepository
+    if (plannedRepo == null) {
+        LaunchedEffect(Unit) {
+            platformHost.showMessage("Verkenningsopslag is niet beschikbaar.", true)
+            onBack()
+        }
+        return
+    }
+    val haptic = LocalHapticFeedback.current
+    val viewModel = remember(dependencies) {
+        ScoutStationsViewModel(
+            plannedStationRepository = plannedRepo,
+            surveyDao = dependencies.surveyDao,
+            userProfileRepository = dependencies.userProfileRepository,
+            locationAndCompassProvider = dependencies.locationAndCompassProvider,
+            initialNightVisionMode = activeNightVisionMode,
+            subGridLineStyle = dependencies.subGridLineStyle,
+            onProjectDataChanged = dependencies.onProjectDataChanged,
+        )
+    }
+    val uiState by viewModel.uiState.collectAsState()
+
+    DisposableEffect(viewModel) {
+        viewModel.onHostResumed()
+        onDispose {
+            viewModel.onHostPaused()
+        }
+    }
+
+    LaunchedEffect(viewModel) {
+        viewModel.events.collect { event ->
+            when (event) {
+                ScoutUiEvent.NavigateBack -> onBack()
+                ScoutUiEvent.RequestLocationPermission -> platformHost.requestLocationPermission()
+                ScoutUiEvent.HapticGrab,
+                ScoutUiEvent.HapticSaved,
+                -> haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                ScoutUiEvent.HapticQuadrantCrossed,
+                ScoutUiEvent.HapticHistoricalSnap,
+                -> haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                is ScoutUiEvent.ShowMessage -> platformHost.showMessage(event.message, event.isLong)
+            }
+        }
+    }
+
+    ScoutStationsScreen(
+        uiState = uiState,
+        onBackClick = viewModel::onBackClick,
+        onCycleMapLayerClick = viewModel::onCycleMapLayerClick,
+        onToggleCoverageDialog = viewModel::onToggleCoverageDialog,
+        onDismissCoverageDialog = viewModel::onDismissCoverageDialog,
+        onJumpToQuadrant = viewModel::onJumpToQuadrant,
+        onToggleFollowGpsClick = viewModel::onToggleFollowGpsClick,
+        onUserMapGesture = viewModel::onUserMapGesture,
+        onCameraChanged = viewModel::onCameraChanged,
+        onMapTap = viewModel::onMapTap,
+        onMapLongPress = viewModel::onMapLongPress,
+        onMarkerClick = viewModel::onMarkerClick,
+        onMarkCurrentLocationClick = viewModel::onMarkCurrentLocationClick,
+        onDraftPinGrabbed = viewModel::onDraftPinGrabbed,
+        onDraftPinDragged = viewModel::onDraftPinDragged,
+        onDraftPinReleased = viewModel::onDraftPinReleased,
+        onResetDraftToGpsClick = viewModel::onResetDraftToGpsClick,
+        onCancelDraftClick = viewModel::onCancelDraftClick,
+        onConfirmSaveDraftClick = viewModel::onConfirmSaveDraftClick,
+        onStartMoveSelectedStationClick = viewModel::onStartMoveSelectedStationClick,
+        onRequestDeleteSelectedStationClick = viewModel::onRequestDeleteSelectedStationClick,
+        onDismissSelectedStation = viewModel::onDismissSelectedStation,
+        onConfirmDeleteStationClick = viewModel::onConfirmDeleteStationClick,
+        onDismissDeleteDialog = viewModel::onDismissDeleteDialog,
     )
 }
 

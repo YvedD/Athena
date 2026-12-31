@@ -134,7 +134,9 @@ fun NewStationConfirmDialog(
     onDismiss: () -> Unit,
 ) {
     val colors = AthenaGlassTheme.colors
-    val detailText = "Regulier afspeelpunt (UTM ${state.regularAnchor.utmCode.ifBlank { "-" }} · " +
+    val isPlanned = state.regularAnchor.isPlannedStation
+    val anchorTypeLabel = if (isPlanned) "Vooraf verkend afspeelpunt" else "Regulier afspeelpunt"
+    val detailText = "$anchorTypeLabel (UTM ${state.regularAnchor.utmCode.ifBlank { "-" }} · " +
         "kwadrant ${state.regularAnchor.quadrant.ifBlank { "-" }}) ligt op " +
         "${state.distanceMeters.roundToInt()} m van uw huidige positie."
 
@@ -146,7 +148,11 @@ fun NewStationConfirmDialog(
         )
         Spacer(modifier = Modifier.height(10.dp))
         Text(
-            text = "U bent niet precies op uw reguliere afspeelpunt. Verder gaan en een nieuw afspeelpunt maken?",
+            text = if (isPlanned) {
+                "U bent niet precies op uw vooraf verkende afspeelpunt. Verder gaan en toch op deze locatie starten?"
+            } else {
+                "U bent niet precies op uw reguliere afspeelpunt. Verder gaan en een nieuw afspeelpunt maken?"
+            },
             color = colors.titleText,
             style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp, lineHeight = 20.sp),
         )
