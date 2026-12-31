@@ -1,0 +1,7 @@
+// Athena iOS-configuratie — versienummers worden automatisch gesynchroniseerd
+// vanuit app/version.properties tijdens Codemagic CI-builds.
+TEAM_ID=
+BUNDLE_ID=be.npmiddenkust.athena
+APP_NAME=Athena
+MARKETING_VERSION=2.1.0
+CURRENT_PROJECT_VERSION=93

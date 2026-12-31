@@ -1,1 +1,0 @@
-be.npmiddenkust.athena.core.designsystem

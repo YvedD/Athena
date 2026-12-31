@@ -5,7 +5,7 @@ import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
 import kotlinx.cinterop.ExperimentalForeignApi
 import okio.Path.Companion.toPath
-import platform.Foundation.NSDocumentDirectory
+import platform.Foundation.NSApplicationSupportDirectory
 import platform.Foundation.NSFileManager
 import platform.Foundation.NSUserDomainMask
 
@@ -30,18 +30,27 @@ actual class AthenaPreferencesProvider {
         private fun getOrCreate(fileName: String): DataStore<Preferences> {
             return instances[fileName] ?: PreferenceDataStoreFactory.createWithPath(
                 produceFile = {
-                    val docsUrl = NSFileManager.defaultManager.URLForDirectory(
-                        directory = NSDocumentDirectory,
+                    val fileManager = NSFileManager.defaultManager
+                    val appSupportUrl = fileManager.URLForDirectory(
+                        directory = NSApplicationSupportDirectory,
                         inDomain = NSUserDomainMask,
                         appropriateForURL = null,
                         create = true,
-                        error = null
+                        error = null,
                     )
-                    val basePath = requireNotNull(docsUrl?.path) {
-                        "Kon iOS Documents-map niet bepalen voor DataStore."
+                    val basePath = requireNotNull(appSupportUrl?.path) {
+                        "Kon iOS Application Support-map niet bepalen voor DataStore."
+                    }
+                    if (!fileManager.fileExistsAtPath(basePath)) {
+                        fileManager.createDirectoryAtPath(
+                            path = basePath,
+                            withIntermediateDirectories = true,
+                            attributes = null,
+                            error = null,
+                        )
                     }
                     "$basePath/$fileName".toPath()
-                }
+                },
             ).also { instances[fileName] = it }
         }
     }

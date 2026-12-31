@@ -1,0 +1,123 @@
+# =============================================================================
+# Codemagic.io CI/CD voor Athena iOS (TestFlight)
+# Documentatie & klikstappen: docs/IOS-CODEMAGIC-SETUP.md
+# =============================================================================
+workflows:
+  ios-testflight:
+    name: Athena iOS TestFlight
+    max_build_duration: 60
+    instance_type: mac_mini_m2
+
+    # Koppel in Codemagic UI onder:
+    # Team settings -> Integrations -> App Store Connect -> "Add key"
+    # Gebruik exact de naam "codemagic" (of pas onderstaande naam aan).
+    integrations:
+      app_store_connect: codemagic
+
+    environment:
+      # Automatische App Store signing via de gekoppelde App Store Connect API-key.
+      # Codemagic haalt automatisch het juiste distributiecertificaat en
+      # provisioning profile op voor be.npmiddenkust.athena.
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: be.npmiddenkust.athena
+
+      vars:
+        XCODE_PROJECT: "iosApp/iosApp.xcodeproj"
+        XCODE_SCHEME: "iosApp"
+        BUNDLE_ID: "be.npmiddenkust.athena"
+        # VUL IN (of stel in als Environment Variable in Codemagic UI):
+        # 1. APP_STORE_APPLE_ID: je numerieke Apple ID van de app in App Store Connect
+        #    (App Store Connect -> Mijn apps -> Athena -> App-informatie -> Apple ID).
+        #    Optioneel voor de eerste build; als je dit invult voorkomt het script
+        #    automatisch dubbele build-nummers op TestFlight.
+        APP_STORE_APPLE_ID: ""
+        # 2. APPLE_TEAM_ID: optioneel (wordt normaal automatisch uit je provisioning
+        #    profile gelezen door `xcode-project use-profiles`).
+        APPLE_TEAM_ID: ""
+
+      xcode: latest
+      java: 21
+
+    cache:
+      cache_paths:
+        - $HOME/.gradle/caches
+        - $HOME/.gradle/jdks
+        - $HOME/.konan
+
+    scripts:
+      - name: Lees versienummer uit app/version.properties en werk Config.xcconfig bij
+        script: |
+          set -euo pipefail
+          VERSION_FILE="$CM_BUILD_DIR/app/version.properties"
+          VERSION_NAME=$(grep -E '^VERSION_NAME=' "$VERSION_FILE" | cut -d'=' -f2 | tr -d '[:space:]')
+          BUILD_NUMBER=$(grep -E '^BUILD_NUMBER=' "$VERSION_FILE" | cut -d'=' -f2 | tr -d '[:space:]')
+
+          if [ -z "$VERSION_NAME" ] || [ -z "$BUILD_NUMBER" ]; then
+            echo "FOUT: VERSION_NAME of BUILD_NUMBER ontbreekt in app/version.properties"
+            exit 1
+          fi
+
+          # Optioneel: verhoog BUILD_NUMBER automatisch als TestFlight al een hogere build heeft
+          if [ -n "${APP_STORE_APPLE_ID:-}" ]; then
+            LATEST_TF_BUILD=$(app-store-connect get-latest-testflight-build-number "$APP_STORE_APPLE_ID" || echo "0")
+            if [ "$LATEST_TF_BUILD" -ge "$BUILD_NUMBER" ] 2>/dev/null; then
+              BUILD_NUMBER=$((LATEST_TF_BUILD + 1))
+              echo "TestFlight build $LATEST_TF_BUILD bestaat al; verhoogd naar $BUILD_NUMBER."
+            fi
+          fi
+
+          echo "Bouwen van Athena iOS v$VERSION_NAME (build $BUILD_NUMBER)"
+
+          cat > "$CM_BUILD_DIR/iosApp/Configuration/Config.xcconfig" <<EOF
+          TEAM_ID=${APPLE_TEAM_ID:-}
+          BUNDLE_ID=${BUNDLE_ID}
+          APP_NAME=Athena
+          MARKETING_VERSION=${VERSION_NAME}
+          CURRENT_PROJECT_VERSION=${BUILD_NUMBER}
+          EOF
+
+      - name: Zorg voor geldig 1024x1024 iOS AppIcon
+        script: |
+          set -euo pipefail
+          ICON_DEST="$CM_BUILD_DIR/iosApp/iosApp/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png"
+          if [ ! -f "$ICON_DEST" ]; then
+            echo "AppIcon-1024.png niet gevonden; genereer 1024x1024 PNG vanuit app/src/main/res/drawable/favicon.jpeg"
+            sips -s format png -z 1024 1024 \
+              "$CM_BUILD_DIR/app/src/main/res/drawable/favicon.jpeg" \
+              --out "$ICON_DEST"
+          fi
+
+      - name: Maak Gradle wrapper uitvoerbaar en accepteer Android SDK-licenties
+        script: |
+          chmod +x "$CM_BUILD_DIR/gradlew"
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          if [ -n "$SDK_ROOT" ] && [ -x "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" ]; then
+            yes | "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
+          fi
+
+      - name: Pas Apple code-signing profielen toe
+        script: |
+          xcode-project use-profiles --project "$CM_BUILD_DIR/$XCODE_PROJECT"
+
+      - name: Bouw getekende iOS .ipa (incl. Kotlin Multiplatform ComposeApp framework)
+        script: |
+          xcode-project build-ipa \
+            --project "$CM_BUILD_DIR/$XCODE_PROJECT" \
+            --scheme "$XCODE_SCHEME"
+
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+      - $HOME/Library/Developer/Xcode/DerivedData/**/Build/**/*.dSYM
+
+    publishing:
+      app_store_connect:
+        auth: integration
+        # Publiceert de gebouwde .ipa automatisch naar TestFlight
+        submit_to_testflight: true
+        # Laat App Store Review handmatig gebeuren
+        submit_to_app_store: false
+        # Optioneel: voeg een externe TestFlight-testersgroep toe:
+        # beta_groups:
+        #   - Veldmedewerkers

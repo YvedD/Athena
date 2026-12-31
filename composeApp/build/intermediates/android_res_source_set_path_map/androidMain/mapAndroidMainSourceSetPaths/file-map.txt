@@ -1,5 +1,0 @@
-be.npmiddenkust.athena.composeapp.composeApp-androidMain-0 C:\Users\ydsds\AndroidStudioProjects\Athena\composeApp\build\generated\updated_navigation_xml\androidMain\res
-be.npmiddenkust.athena.composeapp.composeApp-packageAndroidMainResources-1 C:\Users\ydsds\AndroidStudioProjects\Athena\composeApp\build\intermediates\incremental\androidMain\packageAndroidMainResources\merged.dir
-be.npmiddenkust.athena.composeapp.composeApp-packageAndroidMainResources-2 C:\Users\ydsds\AndroidStudioProjects\Athena\composeApp\build\intermediates\incremental\androidMain\packageAndroidMainResources\stripped.dir
-be.npmiddenkust.athena.composeapp.composeApp-packageAndroidMainResources-3 C:\Users\ydsds\AndroidStudioProjects\Athena\composeApp\build\intermediates\packaged_res\androidMain\packageAndroidMainResources\res
-gradleHome-0 C:\Users\ydsds\.gradle

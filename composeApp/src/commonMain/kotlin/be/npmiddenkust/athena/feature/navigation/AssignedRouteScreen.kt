@@ -61,6 +61,8 @@ fun AssignedRouteScreen(
     onCacheOfflineMapClick: () -> Unit,
     onCancelOfflineDownloadClick: () -> Unit,
     modifier: Modifier = Modifier,
+    showSavePngButton: Boolean = true,
+    showOfflineCacheButton: Boolean = true,
 ) {
     val colors = AthenaGlassTheme.colors
     val isTablet = AthenaGlassTheme.isTabletLayout
@@ -241,22 +243,26 @@ fun AssignedRouteScreen(
                         enabled = uiState.canCalculateRoute,
                         modifier = Modifier.weight(1f),
                     )
-                    GlassSecondaryButton(
-                        text = AssignedRouteStrings.SAVE_PNG,
-                        onClick = onSavePngClick,
-                        enabled = uiState.canSavePng,
-                        modifier = Modifier.weight(1f),
-                    )
+                    if (showSavePngButton) {
+                        GlassSecondaryButton(
+                            text = AssignedRouteStrings.SAVE_PNG,
+                            onClick = onSavePngClick,
+                            enabled = uiState.canSavePng,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
                 }
 
-                Spacer(modifier = Modifier.height(6.dp))
+                if (showOfflineCacheButton) {
+                    Spacer(modifier = Modifier.height(6.dp))
 
-                GlassOutlinedButton(
-                    text = AssignedRouteStrings.CACHE_OFFLINE_MAP,
-                    onClick = onCacheOfflineMapClick,
-                    enabled = uiState.canCacheOfflineMap,
-                    modifier = Modifier.fillMaxWidth(),
-                )
+                    GlassOutlinedButton(
+                        text = AssignedRouteStrings.CACHE_OFFLINE_MAP,
+                        onClick = onCacheOfflineMapClick,
+                        enabled = uiState.canCacheOfflineMap,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
             }
         }
 

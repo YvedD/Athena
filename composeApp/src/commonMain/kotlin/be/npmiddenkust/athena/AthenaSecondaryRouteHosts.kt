@@ -142,6 +142,8 @@ internal fun AssignedRouteHost(
         onStartNavigationClick = viewModel::onStartNavigationClick,
         onCacheOfflineMapClick = viewModel::onCacheOfflineMapClick,
         onCancelOfflineDownloadClick = viewModel::onCancelOfflineDownloadClick,
+        showSavePngButton = false,
+        showOfflineCacheButton = dependencies.isOfflineCacheSupported,
     )
 }
 
